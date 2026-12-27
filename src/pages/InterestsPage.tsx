@@ -38,6 +38,8 @@ export const InterestsPage: React.FC = () => {
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [copiedRecap, setCopiedRecap] = useState(false);
+  const [copiedTastePrompt, setCopiedTastePrompt] = useState(false);
+  const [activeTab, setActiveTab] = useState<'bookmarks' | 'weights' | 'sync'>('bookmarks');
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -198,6 +200,26 @@ export const InterestsPage: React.FC = () => {
   const likedRecords = activeFeedbacks.filter((f) => f.action === 'like');
   const dislikedRecords = activeFeedbacks.filter((f) => f.action === 'dislike');
 
+  const handleCopyTastePromptForMuse = async () => {
+    if (!data) return;
+    const topTopics = data.profile.topics
+      .filter((t) => !t.hidden)
+      .slice(0, 6)
+      .map((t) => `${t.topic}(${t.score}分)`)
+      .join('、');
+    const hidden = data.config.hiddenTopics.length > 0 ? data.config.hiddenTopics.join('、') : '无';
+    const text = [
+      'Muse，这是我最新的私人杂志《晨刊》阅读口味更新，请从明天开始按这个偏好为我选题：',
+      `- 最感兴趣的领域排序：${topTopics}`,
+      `- 探索比例：${data.config.strategyRatio.core}% 核心 + ${data.config.strategyRatio.adjacent}% 跨界 + ${data.config.strategyRatio.novel}% 全新领域`,
+      `- 暂时少看/隐藏：${hidden}`,
+      `- 已收藏文章数：${data.bookmarkedArticles.length} 篇`
+    ].join('\n');
+    await navigator.clipboard.writeText(text);
+    setCopiedTastePrompt(true);
+    window.setTimeout(() => setCopiedTastePrompt(false), 2400);
+  };
+
   const handleCopyWeeklyRecap = async () => {
     const topTopicsText = profile.topics
       .filter((t) => !t.hidden)
@@ -224,81 +246,120 @@ export const InterestsPage: React.FC = () => {
   const previewNovel = Math.max(0, 20 - previewCore - previewAdj);
 
   return (
-    <div style={{ padding: '2rem 0 3.5rem' }}>
+    <div style={{ padding: '14px 0 28px' }}>
       <header className="edition-header-bar" style={{ paddingTop: 0 }}>
         <div className="edition-heading-block">
-          <div className="kicker">READER PROFILE · 兴趣画像与推荐控制台</div>
-          <h2>你的阅读兴趣地图与收藏书架</h2>
+          <div className="kicker">私人阅读档案</div>
+          <h2>收藏与兴趣偏好</h2>
           <p className="edition-editorial-note">
-            算法的所有判断对你完全透明：随时查看各主题与跨界领域的实时分值、微调权重、隐藏主题、撤销任何一条赞/踩记录，或一键重置。
+            管理你的收藏书架、微调主题权重、撤销赞踩记录，并一键把最新口味同步给 Muse。
           </p>
         </div>
         {savingMsg && (
-          <div className="bucket-badge core" role="status">
+          <div className="bucket-badge core" role="status" style={{ alignSelf: 'flex-start' }}>
             ✓ {savingMsg}
           </div>
         )}
       </header>
 
-      {/* 每周认知复盘卡片（Weekly Cognitive Recap） */}
+      {/* iPhone 原生 3 分段顶栏，告别超长竖排设置页 */}
+      <div className="mode-switch-bar mode-switch-three" style={{ marginTop: '14px', marginBottom: '16px' }} role="tablist" aria-label="切换收藏与兴趣模块">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'bookmarks'}
+          className={`mode-switch-tab ${activeTab === 'bookmarks' ? 'active' : ''}`}
+          onClick={() => setActiveTab('bookmarks')}
+        >
+          <span>收藏 ({bookmarkedArticles.length})</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'weights'}
+          className={`mode-switch-tab ${activeTab === 'weights' ? 'active' : ''}`}
+          onClick={() => setActiveTab('weights')}
+        >
+          <span>兴趣权重</span>
+        </button>
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'sync'}
+          className={`mode-switch-tab ${activeTab === 'sync' ? 'active' : ''}`}
+          onClick={() => setActiveTab('sync')}
+        >
+          <span>复盘与同步</span>
+        </button>
+      </div>
+
+      {/* Tab 3：每周复盘 + 免 Token 一键发口味给 Muse + GitHub 同步 */}
+      {activeTab === 'sync' && (
       <section
         className="panel-block"
-        style={{ marginTop: '1.6rem', marginBottom: 0, borderTop: '3px solid var(--accent-primary)' }}
+        style={{ borderTop: '3px solid var(--accent-primary)', boxShadow: 'var(--card-shadow)' }}
         aria-label="本周阅读与认知复盘"
       >
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
           <div>
-            <div className="kicker">WEEKLY COGNITIVE RECAP · 每周认知足迹</div>
-            <h3 style={{ marginTop: '0.25rem' }}>近 7 日阅读与视野拓展复盘</h3>
+            <div className="kicker">近 7 日阅读足迹</div>
+            <h3 style={{ marginTop: '2px' }}>本周认知复盘</h3>
           </div>
-          <button type="button" className="btn btn-subtle btn-sm" onClick={() => void handleCopyWeeklyRecap()}>
-            {copiedRecap ? <Check size={14} /> : <Copy size={14} />}
-            {copiedRecap ? '已复制本周复盘' : '复制本周复盘（可发给 Muse / 存笔记）'}
-          </button>
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleCopyTastePromptForMuse()}>
+              {copiedTastePrompt ? <Check size={14} /> : <Sparkles size={14} />}
+              {copiedTastePrompt ? '已复制口味口令' : '一键复制最新口味发给 Muse'}
+            </button>
+            <button type="button" className="btn btn-subtle btn-sm" onClick={() => void handleCopyWeeklyRecap()}>
+              {copiedRecap ? <Check size={14} /> : <Copy size={14} />}
+              {copiedRecap ? '已复制复盘' : '复制本周复盘'}
+            </button>
+          </div>
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.9rem' }}>
+        <div className="metric-grid-2x2">
           <div className="metric-card">
             <div className="metric-value">
               {weeklyRecap.readArticleCount} 篇
             </div>
-            <div className="metric-label">近 7 日深读专题</div>
-            <div className="metric-sub">累计静心阅读约 {weeklyRecap.totalReadMinutes} 分钟</div>
+            <div className="metric-label">近 7 日深读</div>
+            <div className="metric-sub">累计约 {weeklyRecap.totalReadMinutes} 分钟</div>
           </div>
 
           <div className="metric-card">
             <div className="metric-value">
               {weeklyRecap.likedCount} / {weeklyRecap.bookmarkedCount}
             </div>
-            <div className="metric-label">本周点赞 / 收藏书架</div>
-            <div className="metric-sub">每一次反馈都在精准塑造你的明日专刊</div>
+            <div className="metric-label">点赞 / 收藏</div>
+            <div className="metric-sub">持续校准明日选题</div>
           </div>
 
           <div className="metric-card">
-            <div className="metric-value" style={{ fontSize: '1.18rem' }}>
+            <div className="metric-value" style={{ fontSize: '1.05rem' }}>
               {weeklyRecap.topBridge}
             </div>
-            <div className="metric-label">当前最活跃跨界桥梁</div>
-            <div className="metric-sub">连接你的高分兴趣，持续挖掘交叉实践</div>
+            <div className="metric-label">活跃跨界方向</div>
+            <div className="metric-sub">连接你的高分兴趣</div>
           </div>
 
           <div className="metric-card">
             <div className="metric-value">
               {weeklyRecap.exploredNewCount} 个
             </div>
-            <div className="metric-label">已解锁全新探索领域</div>
-            <div className="metric-sub">保持 15% 新域探索，远离信息茧房</div>
+            <div className="metric-label">探索新领域</div>
+            <div className="metric-sub">保持 15% 破茧比例</div>
           </div>
         </div>
       </section>
+      )}
 
-      <div className="dashboard-grid">
-        {/* 左主列：当前兴趣分布、手动权重与隐藏、跨界关联、收藏夹 */}
-        <div>
+      <div className="dashboard-grid" style={{ paddingTop: 0 }}>
+        {/* 左列：按当前 Tab 精准呈现，手机上清爽不冗长 */}
+        <div style={{ display: activeTab === 'sync' ? 'none' : 'block' }}>
           {/* 1. 当前兴趣分布与手动调整权重 / 隐藏主题 */}
-          <section className="panel-block">
-            <div className="kicker">INTEREST DISTRIBUTION</div>
-            <h3>当前兴趣分布与手动权重调节</h3>
+          <section className="panel-block" style={{ display: activeTab === 'weights' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker">兴趣分布与权重</div>
+            <h3>手动微调主题偏好</h3>
             <p className="panel-desc">
               分值结合你的订阅主题、显式点赞/收藏、温和点踩与弱信号阅读时长实时计算。可拖动滑块设置手动权重（0.2x–2.0x）或暂时隐藏某主题。
             </p>
@@ -364,10 +425,10 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 2. 跨领域关联与子主题画像 */}
-          <section className="panel-block">
+          <section className="panel-block" style={{ display: activeTab === 'weights' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker">
               <Sparkles size={13} />
-              CROSS-DOMAIN DISCOVERY
+              跨领域兴趣联想
             </div>
             <h3>识别到的跨领域关联与子主题热度</h3>
             <p className="panel-desc">
@@ -419,10 +480,10 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 3. 收藏文章书架 */}
-          <section className="panel-block">
+          <section className="panel-block" style={{ display: activeTab === 'bookmarks' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker">
               <Bookmark size={13} />
-              SAVED ARCHIVE
+              我的私人书架
             </div>
             <h3>收藏的深度专题 ({bookmarkedArticles.length})</h3>
             {bookmarkedArticles.length === 0 ? (
@@ -463,11 +524,11 @@ export const InterestsPage: React.FC = () => {
           </section>
         </div>
 
-        {/* 右辅列：订阅主题管理、60/25/15 推荐比例、最近兴趣变化、探索新域、赞踩历史、清除与重置 */}
+        {/* 右辅列：按 3 分段 Tab 精准分组呈现 */}
         <div>
           {/* 4. 每日订阅主题自定义（默认 5 个，可扩展） */}
-          <section className="panel-block">
-            <div className="kicker">DAILY TOPICS</div>
+          <section className="panel-block" style={{ display: activeTab === 'weights' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker">每日主栏目</div>
             <h3>自定义每日主栏目 ({config.subscribedTopics.length})</h3>
             <p className="panel-desc">
               默认包含五个核心领域，可自由增删扩展。Muse 每日研究将优先围绕这些主题展开。
@@ -521,8 +582,8 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 5. 可调推荐配比（默认 60 / 25 / 15） */}
-          <section className="panel-block">
-            <div className="kicker">EXPLORATION BALANCE</div>
+          <section className="panel-block" style={{ display: activeTab === 'weights' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker">探索配比调节</div>
             <h3>推荐策略比例（多日累计平衡）</h3>
             <p className="panel-desc">
               默认 60% 已知兴趣 / 25% 相邻跨界 / 15% 全新领域。保存后将自动归一化至 100%。
@@ -560,10 +621,10 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 6. 探索过的新领域 */}
-          <section className="panel-block">
+          <section className="panel-block" style={{ display: activeTab === 'sync' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker">
               <Compass size={13} />
-              EXPLORED FRONTIERS
+              探索过的新领域
             </div>
             <h3>探索过的新领域 ({profile.exploredNewTopics.length})</h3>
             {profile.exploredNewTopics.length === 0 ? (
@@ -596,8 +657,8 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 7. 最近的兴趣变化 */}
-          <section className="panel-block">
-            <div className="kicker">RECENT SHIFTS</div>
+          <section className="panel-block" style={{ display: activeTab === 'sync' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker">兴趣变化轨迹</div>
             <h3>最近的兴趣变化轨迹</h3>
             {profile.recentChanges.length === 0 ? (
               <p className="panel-desc" style={{ marginBottom: 0 }}>
@@ -630,8 +691,8 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 8. 点赞与点踩记录（支持单条一键撤销） */}
-          <section className="panel-block">
-            <div className="kicker">FEEDBACK LOG</div>
+          <section className="panel-block" style={{ display: activeTab === 'bookmarks' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker">赞踩记录与撤销</div>
             <h3>点赞与点踩记录（支持撤销）</h3>
 
             <div style={{ marginBottom: '1rem' }}>
@@ -716,8 +777,8 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 9. 免服务器 GitHub 跨设备云同步（手机 ↔ 电脑 ↔ Muse 全闭环） */}
-          <section className="panel-block">
-            <div className="kicker">GITHUB CLOUD SYNC · 免服务器跨端同步</div>
+          <section className="panel-block" style={{ display: activeTab === 'sync' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker">GitHub 跨端云同步</div>
             <h3>手机 ↔ 电脑 ↔ Muse 双向同步</h3>
             <p className="panel-desc">
               无需服务器！填入你的 GitHub 仓库与细粒度 Token（仅存在当前浏览器本地，勾选该仓库 <code>Contents: Read &amp; Write</code>），即可把点赞、收藏与兴趣画像同步到 <code>sync/profile.json</code> 与 <code>sync/muse-briefing.json</code>。
@@ -776,9 +837,9 @@ export const InterestsPage: React.FC = () => {
           </section>
 
           {/* 10. 清除历史与重置推荐 */}
-          <section className="panel-block" style={{ borderColor: 'var(--accent-danger)' }}>
+          <section className="panel-block" style={{ display: activeTab === 'sync' ? 'block' : 'none', borderColor: 'var(--accent-danger)', boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker" style={{ color: 'var(--accent-danger)' }}>
-              DATA CONTROL
+              数据管理
             </div>
             <h3>清除历史与重置推荐</h3>
             <p className="panel-desc">

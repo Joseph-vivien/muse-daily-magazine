@@ -26,6 +26,7 @@ export const HomePage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [showFullPool, setShowFullPool] = useState(false);
   const [pendingReorder, setPendingReorder] = useState(false);
+  const [showDemoIssues, setShowDemoIssues] = useState(false);
 
   const loadRecommendations = useCallback(
     async (topicValue: string) => {
@@ -119,8 +120,15 @@ export const HomePage: React.FC = () => {
     );
   }
 
-  const lead = data.lead;
-  const secondaryItems: RecommendedArticle[] = data.dailyItems.slice(1);
+  // 智能演示刊隔离：一旦仓库接入真实每日新刊（isDemo !== true），首页自动只展真实新刊，不与演示文章混杂
+  const hasRealArticles = data.allRanked.some((item) => !item.article.isDemo);
+  const visibleItems =
+    hasRealArticles && !showDemoIssues
+      ? data.dailyItems.filter((item) => !item.article.isDemo)
+      : data.dailyItems;
+  const effectiveItems = visibleItems.length > 0 ? visibleItems : data.dailyItems;
+  const lead = effectiveItems[0] || data.lead;
+  const secondaryItems: RecommendedArticle[] = effectiveItems.slice(1);
   const cum = data.quotaUsed.cumulativeAfterToday;
   const cumTotal = Math.max(1, cum.core + cum.adjacent + cum.novel);
 
@@ -139,9 +147,20 @@ export const HomePage: React.FC = () => {
           </div>
           <h1 className="m-ios-large-title">今日精选</h1>
         </div>
-        <Link to="/archive" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--accent-primary)', paddingBottom: '4px' }}>
-          往期 ({data.availableDates.length}) ›
-        </Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '10px', paddingBottom: '4px' }}>
+          {hasRealArticles && (
+            <button
+              type="button"
+              className="btn btn-subtle btn-sm"
+              onClick={() => setShowDemoIssues((v) => !v)}
+            >
+              {showDemoIssues ? '仅看真实新刊' : '含演示样刊'}
+            </button>
+          )}
+          <Link to="/archive" style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--accent-primary)' }}>
+            往期 ({data.availableDates.length}) ›
+          </Link>
+        </div>
       </div>
 
       {/* 单行横滑主题胶囊 */}

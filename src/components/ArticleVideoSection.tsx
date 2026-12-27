@@ -1,165 +1,139 @@
 import React, { useMemo, useState } from 'react';
 import { ExternalLink, Play, Tv } from 'lucide-react';
 import type { Article } from '@shared/types';
-import { resolveArticleVideos } from '@shared/visualEnricher';
+import { resolveArticleVideos, resolveSmartCoverImage } from '@shared/visualEnricher';
 import { EditorialImage } from '@/components/EditorialImage';
 
 interface ArticleVideoSectionProps {
   article: Article;
 }
 
+const PLATFORM_NAMES: Record<string, string> = {
+  youtube: 'YouTube',
+  bilibili: 'B站',
+  official: '官方',
+  vimeo: 'Vimeo'
+};
+
 /**
- * 手机端精选视频卡片区：
- * - 若有直接可播放的 YouTube / B站原片链接（包括未来 Muse 每日自动填入的 videos），点击封面 ▶ 即可页内直接播放，不跳走；
- * - 同时为每篇专题提供 B站中文解说 + YouTube 实拍 双通道直达按钮，在 iPhone 上一点即看实拍视频！
+ * 严格直连视频播放器组件（绝不跳转搜索页！）：
+ * 1. 点击视频封面 ▶：立即在当前 iPhone 页面内嵌直接播放（支持 playsinline）；
+ * 2. 点击「在原 App 播放这条视频」：直接打开该条真实视频 URL（唤起 YouTube / B站直接播放该视频，绝不是搜索页）；
+ * 3. 若本篇无核验直链视频，则干净隐藏该区域，绝不拿搜索结果页充数。
  */
 export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ article }) => {
-  const { directVideos, quickSearchLinks } = useMemo(() => resolveArticleVideos(article), [article]);
-  const [playingIdx, setPlayingIdx] = useState<number | null>(null);
+  const directVideos = useMemo(() => resolveArticleVideos(article), [article]);
+  const [activeIdx, setActiveIdx] = useState<number>(0);
+  const [isPlaying, setIsPlaying] = useState<boolean>(false);
 
-  const primaryDirect = directVideos[0];
+  if (directVideos.length === 0) return null;
+
+  const current = directVideos[activeIdx] || directVideos[0];
+  const platformName = PLATFORM_NAMES[current.platform] || '视频';
 
   return (
-    <section className="video-cinema-card" aria-label="相关实拍与解说视频">
+    <section className="video-cinema-card" aria-label="本篇精选实拍视频">
       <div className="video-card-head">
         <span className="kicker">
           <Tv size={14} />
-          看视频更直观
+          精选视频 · 点击直接播放
         </span>
         <span className="video-platform-hint">
-          {primaryDirect ? '支持页内直播 · 也可跳转 App' : 'B站中文 / YouTube 实拍直达'}
+          {current.channel ? `${current.channel} · ${platformName}` : `${platformName} 原片`}
         </span>
       </div>
 
-      {/* 情况 A：具备直接可内嵌播放的精选原片 */}
-      {primaryDirect ? (
-        <div className="video-player-shell">
-          {playingIdx === 0 && primaryDirect.embedUrl ? (
-            <div className="video-iframe-ratio">
-              <iframe
-                src={primaryDirect.embedUrl}
-                title={primaryDirect.title}
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
-                allowFullScreen
-                loading="lazy"
-              />
-            </div>
-          ) : (
-            <button
-              type="button"
-              className="video-poster-trigger"
-              onClick={() => {
-                if (primaryDirect.embedUrl) {
-                  setPlayingIdx(0);
-                } else {
-                  window.open(primaryDirect.url, '_blank', 'noopener,noreferrer');
-                }
-              }}
-              aria-label={`播放视频：${primaryDirect.title}`}
-            >
-              <EditorialImage
-                src={primaryDirect.thumbnail || quickSearchLinks.posterImage}
-                alt={primaryDirect.title}
-                topic={article.topic}
-              />
-              <div className="video-poster-scrim" />
-              <span className="video-play-circle" aria-hidden="true">
-                <Play size={26} fill="currentColor" style={{ marginLeft: '3px' }} />
-              </span>
-              <span className="video-poster-badge">
-                {primaryDirect.channel || '精选原片'} · 点击播放
-              </span>
-            </button>
-          )}
-
-          <div className="video-meta-body">
-            <h3 className="video-meta-title">{primaryDirect.title}</h3>
-            {primaryDirect.whyWatch && <p className="video-meta-why">{primaryDirect.whyWatch}</p>}
-            <div className="video-action-row">
-              <a
-                href={primaryDirect.url}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-primary btn-sm"
-                style={{ flex: 1 }}
-              >
-                <ExternalLink size={13} />
-                打开原视频
-              </a>
-              <a
-                href={quickSearchLinks.bilibiliUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-subtle btn-sm"
-                style={{ flex: 1 }}
-              >
-                <Play size={13} />
-                B站中文解说
-              </a>
-            </div>
+      <div className="video-player-shell">
+        {isPlaying && current.embedUrl ? (
+          <div className="video-iframe-ratio">
+            <iframe
+              src={current.embedUrl}
+              title={current.title}
+              allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+              allowFullScreen
+            />
           </div>
-        </div>
-      ) : (
-        /* 情况 B：高清实景视频预览卡 + B站/YouTube 双通道一键直达 */
-        <div className="video-player-shell">
-          <a
-            href={quickSearchLinks.bilibiliUrl}
-            target="_blank"
-            rel="noreferrer"
+        ) : (
+          <button
+            type="button"
             className="video-poster-trigger"
-            aria-label={`观看「${article.title}」相关实拍视频`}
+            onClick={() => {
+              if (current.embedUrl) {
+                setIsPlaying(true);
+              } else {
+                window.open(current.url, '_blank', 'noopener,noreferrer');
+              }
+            }}
+            aria-label={`在本页直接播放：${current.title}`}
           >
             <EditorialImage
-              src={quickSearchLinks.posterImage}
-              alt={`${article.title} 视频预览`}
+              src={current.thumbnail || resolveSmartCoverImage(article)}
+              alt={current.title}
               topic={article.topic}
             />
             <div className="video-poster-scrim" />
             <span className="video-play-circle" aria-hidden="true">
               <Play size={26} fill="currentColor" style={{ marginLeft: '3px' }} />
             </span>
-            <span className="video-poster-badge">不想纯看字？点这里看现场实拍</span>
-          </a>
+            <span className="video-poster-badge">
+              点此直接在本页播放
+            </span>
+          </button>
+        )}
 
-          <div className="video-meta-body">
-            <p className="video-meta-why" style={{ marginTop: 0 }}>
-              {quickSearchLinks.whyWatch}
-            </p>
-            <div className="video-action-row">
-              <a
-                href={quickSearchLinks.bilibiliUrl}
-                target="_blank"
-                rel="noreferrer"
+        <div className="video-meta-body">
+          <h3 className="video-meta-title">{current.title}</h3>
+          {current.whyWatch && <p className="video-meta-why">{current.whyWatch}</p>}
+
+          <div className="video-action-row">
+            {!isPlaying && current.embedUrl && (
+              <button
+                type="button"
                 className="btn btn-primary btn-sm"
                 style={{ flex: 1 }}
+                onClick={() => setIsPlaying(true)}
               >
-                <Play size={13} />
-                {quickSearchLinks.biliLabel}
-              </a>
-              <a
-                href={quickSearchLinks.youtubeUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-subtle btn-sm"
-                style={{ flex: 1 }}
-              >
-                <ExternalLink size={13} />
-                {quickSearchLinks.ytLabel}
-              </a>
-            </div>
+                <Play size={13} fill="currentColor" />
+                页内直接播放
+              </button>
+            )}
+            <a
+              href={current.url}
+              target="_blank"
+              rel="noreferrer"
+              className={`btn ${!isPlaying && current.embedUrl ? 'btn-subtle' : 'btn-primary'} btn-sm`}
+              style={{ flex: 1 }}
+            >
+              <ExternalLink size={13} />
+              在 {platformName} 播原片
+            </a>
           </div>
         </div>
-      )}
+      </div>
 
-      {/* 若文章附带了第 2 个及以上的直接视频，简洁列出 */}
       {directVideos.length > 1 && (
         <div className="video-extra-list">
-          {directVideos.slice(1).map((v, i) => (
-            <a key={i} href={v.url} target="_blank" rel="noreferrer" className="video-extra-link">
+          {directVideos.map((v, idx) => (
+            <button
+              key={v.url}
+              type="button"
+              onClick={() => {
+                setActiveIdx(idx);
+                setIsPlaying(Boolean(v.embedUrl));
+              }}
+              className="video-extra-link"
+              style={{
+                background: idx === activeIdx ? 'var(--bg-accent-soft)' : 'transparent',
+                border: 'none',
+                padding: '6px 8px',
+                borderRadius: '8px',
+                textAlign: 'left',
+                cursor: 'pointer'
+              }}
+            >
               <Play size={13} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-              <span>{v.title}</span>
-              <ExternalLink size={12} style={{ color: 'var(--ink-muted)', flexShrink: 0 }} />
-            </a>
+              <span style={{ flex: 1 }}>{v.title}</span>
+            </button>
           ))}
         </div>
       )}

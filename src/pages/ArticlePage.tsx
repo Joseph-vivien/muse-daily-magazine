@@ -15,7 +15,10 @@ import {
   Globe2,
   Headphones,
   Info,
+  Layers,
   List,
+  MessageSquarePlus,
+  Moon,
   Share2,
   Sparkles,
   ThumbsDown,
@@ -89,19 +92,59 @@ function pickFeaturedQuote(article: Article): { text: string; holder: string; st
   };
 }
 
+const SCROLL_STORAGE_KEY = 'folio_muse_scroll_resume_v1';
+
+function readSavedScrollRatio(articleId: string): number {
+  try {
+    const raw = window.localStorage.getItem(SCROLL_STORAGE_KEY);
+    if (!raw) return 0;
+    const map = JSON.parse(raw) as Record<string, number>;
+    return typeof map[articleId] === 'number' ? map[articleId] : 0;
+  } catch {
+    return 0;
+  }
+}
+
+function writeSavedScrollRatio(articleId: string, ratio: number): void {
+  try {
+    const raw = window.localStorage.getItem(SCROLL_STORAGE_KEY);
+    const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    if (ratio >= 0.16 && ratio <= 0.92) {
+      map[articleId] = Number(ratio.toFixed(3));
+    } else if (ratio > 0.92) {
+      delete map[articleId];
+    }
+    window.localStorage.setItem(SCROLL_STORAGE_KEY, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+function buildMuseFollowUpQuestions(article: Article): string[] {
+  const topCause = article.sections.deepCauses[0]?.factor || '核心驱动因素';
+  const topScenario = article.sections.futureOutlook.scenarios[0]?.scenario || '未来趋势';
+  return [
+    `Muse，我刚读完《${article.title}》，请帮我用 3 个具体生活/工作案例展开讲讲「${article.subtopics[0] || article.topic}」对普通人最实在的机会或避坑建议。`,
+    `Muse，针对《${article.title}》提到的「${topCause}」，过去一周全球有没有最新的进展数据或反面声音？`,
+    `Muse，关于《${article.title}》的未来情景「${topScenario}」，如果我想持续追踪这件事，接下来 3 个月最值得盯着哪两个信号？`
+  ];
+}
+
 export const ArticlePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
-  const { theme, setTheme, themes } = useTheme();
+  const { theme, setTheme, autoSystemDark, setAutoSystemDark, themes } = useTheme();
 
   const [detail, setDetail] = useState<ArticleDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readProgress, setReadProgress] = useState(0);
+  const [resumePromptRatio, setResumePromptRatio] = useState<number>(0);
   const [copiedUrl, setCopiedUrl] = useState(false);
+  const [copiedPromptIdx, setCopiedPromptIdx] = useState<number | null>(null);
   const [showExplore, setShowExplore] = useState(false);
 
-  // 核心交互：默认进入「重点图文模式」（满屏大图+视频+大字结论+可展开细节），随时一键切换「展开全部原文」
-  const [viewMode, setViewMode] = useState<'focus' | 'deep'>('focus');
+  // 三档阅读模式：60 秒横滑图卡 / 默认「重点图文」/ 展开全部原文
+  const [viewMode, setViewMode] = useState<'cards' | 'focus' | 'deep'>('focus');
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>(() => {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('folio-muse-font-size') : null;
     return saved === 'sm' || saved === 'lg' ? saved : 'md';
@@ -130,6 +173,7 @@ export const ArticlePage: React.FC = () => {
     setShowTocDrawer(false);
     setShowReaderSettings(false);
     setShowShareSheet(false);
+    setResumePromptRatio(readSavedScrollRatio(id));
     window.scrollTo({ top: 0 });
     api
       .getArticle(id)
@@ -164,6 +208,8 @@ export const ArticlePage: React.FC = () => {
       const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
       const ratio = Math.min(1, Math.max(0, window.scrollY / scrollable));
       setReadProgress(Math.round(ratio * 100));
+      if (ratio > 0.12) setResumePromptRatio(0);
+      writeSavedScrollRatio(id, ratio);
       if (ratio > maxScrollRef.current) maxScrollRef.current = ratio;
       if (ratio >= 0.55 && !markedReadRef.current) {
         markedReadRef.current = true;
@@ -265,6 +311,73 @@ export const ArticlePage: React.FC = () => {
 
   const turningPoint =
     sec.timeline.find((t) => t.significance === 'turning_point') || sec.timeline[sec.timeline.length - 1];
+
+  // 为「60 秒横滑图卡（小红书式翻页）」组装 5 张满图高重点卡片
+  const storyDeckPhotos = useMemo(() => {
+    const urls: string[] = [resolveSmartCoverImage(article)];
+    for (const v of resolvedVisuals) {
+      if (v.kind === 'photo') {
+        if (v.imageUrl) urls.push(v.imageUrl);
+        if (v.secondaryImageUrl) urls.push(v.secondaryImageUrl);
+        if (v.tertiaryImageUrl) urls.push(v.tertiaryImageUrl);
+      }
+    }
+    return urls;
+  }, [article, resolvedVisuals]);
+
+  const storyDeckCards = [
+    {
+      step: '01 / 05 · 核心结论',
+      photo: storyDeckPhotos[0],
+      headline: article.whatsappHook || article.summary,
+      sub: sec.whatHappened.keyFacts[0] || ''
+    },
+    {
+      step: '02 / 05 · 关键事实',
+      photo: storyDeckPhotos[1] || storyDeckPhotos[0],
+      headline: sec.whatHappened.keyFacts[1] || sec.whatHappened.keyFacts[0],
+      sub: sec.whatHappened.keyFacts[2] || sec.whatHappened.lead.slice(0, 66)
+    },
+    {
+      step: `03 / 05 · 关键转折 (${turningPoint?.date || '近期'})`,
+      photo: storyDeckPhotos[2] || storyDeckPhotos[0],
+      headline: turningPoint?.title || sec.deepCauses[0]?.factor || '',
+      sub: extractFirstSentence(turningPoint?.description || sec.deepCauses[0]?.explanation || '', 66).head
+    },
+    {
+      step: '04 / 05 · 最犀利交锋',
+      photo: storyDeckPhotos[3] || storyDeckPhotos[1] || storyDeckPhotos[0],
+      headline: featuredQuote?.text || sec.perspectives.controversySummary,
+      sub: sec.perspectives.controversySummary
+    },
+    {
+      step: '05 / 05 · 与你何干',
+      photo: storyDeckPhotos[4] || storyDeckPhotos[2] || storyDeckPhotos[0],
+      headline: extractFirstSentence(sec.impacts.individuals, 68).head,
+      sub: sec.futureOutlook.scenarios[0]
+        ? `未来走向（${sec.futureOutlook.scenarios[0].timeframe}）：${sec.futureOutlook.scenarios[0].scenario}`
+        : ''
+    }
+  ];
+
+  const museQuestions = buildMuseFollowUpQuestions(article);
+
+  const handleCopyMuseQuestion = async (q: string, idx: number) => {
+    try {
+      await navigator.clipboard.writeText(q);
+      setCopiedPromptIdx(idx);
+      window.setTimeout(() => setCopiedPromptIdx(null), 2200);
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleResumeReading = () => {
+    const doc = document.documentElement;
+    const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
+    window.scrollTo({ top: Math.round(scrollable * resumePromptRatio), behavior: 'smooth' });
+    setResumePromptRatio(0);
+  };
 
   const tocItems = [
     { href: '#section-video', label: '🎬 现场实拍视频与双图' },
@@ -368,8 +481,35 @@ export const ArticlePage: React.FC = () => {
         </div>
       </section>
 
-      {/* 模式切换：默认「重点图文（少字多图）」vs「展开全部原文」 */}
-      <div className="mode-switch-bar" role="tablist" aria-label="切换阅读详略">
+      {/* 断点续读轻提示条（返回半读文章时一键跳回上次位置） */}
+      {resumePromptRatio >= 0.16 && (
+        <div className="resume-toast-bar" role="status">
+          <button type="button" className="resume-toast-btn" onClick={handleResumeReading}>
+            上次看到 {Math.round(resumePromptRatio * 100)}% · 点此继续阅读
+          </button>
+          <button
+            type="button"
+            className="resume-toast-close"
+            onClick={() => setResumePromptRatio(0)}
+            aria-label="关闭续读提示"
+          >
+            <X size={14} />
+          </button>
+        </div>
+      )}
+
+      {/* 三档阅读模式切换：60 秒图卡速刷 / 重点图文 / 展开全部原文 */}
+      <div className="mode-switch-bar mode-switch-three" role="tablist" aria-label="切换阅读详略">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'cards'}
+          className={`mode-switch-tab ${viewMode === 'cards' ? 'active' : ''}`}
+          onClick={() => setViewMode('cards')}
+        >
+          <Layers size={14} />
+          <span>60秒图卡</span>
+        </button>
         <button
           type="button"
           role="tab"
@@ -377,8 +517,8 @@ export const ArticlePage: React.FC = () => {
           className={`mode-switch-tab ${viewMode === 'focus' ? 'active' : ''}`}
           onClick={() => setViewMode('focus')}
         >
-          <Zap size={15} />
-          <span>重点图文模式</span>
+          <Zap size={14} />
+          <span>重点图文</span>
         </button>
         <button
           type="button"
@@ -387,12 +527,51 @@ export const ArticlePage: React.FC = () => {
           className={`mode-switch-tab ${viewMode === 'deep' ? 'active' : ''}`}
           onClick={() => setViewMode('deep')}
         >
-          <BookOpen size={15} />
-          <span>展开全部原文</span>
+          <BookOpen size={14} />
+          <span>全部原文</span>
         </button>
       </div>
 
+      {/* 🃏 60 秒小红书式横滑图卡模式（每张卡 = 1 张高清大图 + 1 句大字重点） */}
+      {viewMode === 'cards' && (
+        <section style={{ marginBottom: '22px' }} aria-label="60秒横滑图解卡">
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
+            <span className="kicker">左右划 5 张图卡，1 分钟吃透全文</span>
+            <span className="swipe-hint-pill">左滑翻卡 →</span>
+          </div>
+          <div className="story-deck-carousel">
+            {storyDeckCards.map((card, idx) => (
+              <div key={idx} className="story-deck-card">
+                <div className="story-deck-photo">
+                  <EditorialImage src={card.photo} alt={card.step} topic={article.topic} />
+                  <span className="m-glass-tag" style={{ position: 'absolute', left: '12px', top: '12px' }}>
+                    {card.step}
+                  </span>
+                </div>
+                <div className="story-deck-body">
+                  <h3 className="story-deck-headline">{renderHighlightedText(card.headline)}</h3>
+                  {card.sub && <p className="story-deck-sub">{renderHighlightedText(card.sub)}</p>}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div style={{ marginTop: '14px' }}>
+            <ArticleVideoSection article={article} />
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary"
+            style={{ width: '100%', marginTop: '8px' }}
+            onClick={() => setViewMode('focus')}
+          >
+            切回「重点图文」继续往下看
+          </button>
+        </section>
+      )}
+
       {/* 第 1 屏：立刻呈现「实拍视频卡片」+「双图实景画廊」（绝不让读者先撞纯文字墙！） */}
+      {viewMode !== 'cards' && (
+      <>
       <div id="section-video">
         <ArticleVideoSection article={article} />
         {visualsAt('after_facts').map((v, i) => (
@@ -801,8 +980,33 @@ export const ArticlePage: React.FC = () => {
           </div>
         </section>
 
-        {/* 文末反馈 + 探索 + 本期翻页 */}
+        {/* 文末「向 Muse 一键追问」：把阅读变成可深挖的私人研究对话 */}
         <section className="zen-chapter">
+          <div className="panel-block" style={{ boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker" style={{ marginBottom: '4px' }}>
+              <MessageSquarePlus size={14} />
+              还想深挖？一键复制问题发给 Muse
+            </div>
+            <p className="panel-desc" style={{ marginBottom: '10px' }}>
+              点任意一条即可自动复制带本篇上下文的追问，直接粘给 WhatsApp 里的 Muse 继续查：
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+              {museQuestions.map((q, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  className="muse-followup-btn"
+                  onClick={() => void handleCopyMuseQuestion(q, idx)}
+                >
+                  <span>{q.replace(/^Muse，/, '')}</span>
+                  <span className="muse-followup-chip">
+                    {copiedPromptIdx === idx ? '已复制 ✓' : '复制'}
+                  </span>
+                </button>
+              ))}
+            </div>
+          </div>
+
           <div className="panel-block" style={{ marginBottom: 0, boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker" style={{ marginBottom: '4px' }}>
               这篇看得过瘾吗？
@@ -921,6 +1125,8 @@ export const ArticlePage: React.FC = () => {
           )}
         </section>
       </div>
+      </>
+      )}
 
       {/* 固定底部单手操作栏 */}
       <div className="reader-bottom-bar" role="toolbar" aria-label="单手阅读操作栏">
@@ -1062,6 +1268,33 @@ export const ArticlePage: React.FC = () => {
                     </button>
                   ))}
                 </div>
+              </div>
+
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  padding: '11px 13px',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-page)',
+                  border: '0.5px solid var(--border-hairline)'
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                  <Moon size={16} style={{ color: 'var(--accent-primary)' }} />
+                  <div>
+                    <div style={{ fontSize: '0.88rem', fontWeight: 700 }}>跟随 iPhone 自动深色模式</div>
+                    <div style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>日落后自动切换护眼深色鎏金</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={`btn ${autoSystemDark ? 'btn-primary' : 'btn-subtle'} btn-sm`}
+                  onClick={() => setAutoSystemDark(!autoSystemDark)}
+                >
+                  {autoSystemDark ? '已开启' : '未开启'}
+                </button>
               </div>
 
               <div>

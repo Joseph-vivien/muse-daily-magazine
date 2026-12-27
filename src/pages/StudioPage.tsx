@@ -171,6 +171,9 @@ export const StudioPage: React.FC = () => {
   const [copiedBriefing, setCopiedBriefing] = useState(false);
   const [staticModeFlag, setStaticModeFlag] = useState(false);
   const [statusNote, setStatusNote] = useState<string | null>(null);
+  const [showMobileSimulator, setShowMobileSimulator] = useState<boolean>(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 900 : true
+  );
 
   const [jsonText, setJsonText] = useState('');
   const [validationResult, setValidationResult] = useState<{
@@ -292,34 +295,34 @@ export const StudioPage: React.FC = () => {
   };
 
   return (
-    <div style={{ padding: '2rem 0 3.5rem' }}>
+    <div style={{ padding: '14px 0 28px' }}>
       <header className="edition-header-bar" style={{ paddingTop: 0 }}>
         <div className="edition-heading-block">
-          <div className="kicker">WHATSAPP SIMULATOR & GITHUB PAGES · 推送预览与交接工坊</div>
-          <h2>手机 WhatsApp 实景预览 & 免服务器托管</h2>
+          <div className="kicker">WhatsApp 推送与内容导入</div>
+          <h2>推送文案与 Muse 交接</h2>
           <p className="edition-editorial-note">
-            在右侧手机模拟器中直观查看「早上在手机 WhatsApp 收到推送 → 点开链接直达深度专题页」的真实体验，并一键切换到纯 GitHub Pages 免费托管方案。
+            一键复制今日 WhatsApp 推送文本、校验导入 Muse 新稿，或把最新兴趣画像发给 Muse。
           </p>
         </div>
-        <span className="bucket-badge core">
-          当前运行模式：{staticModeFlag ? 'GitHub Pages 零服务器纯静态' : '本地全栈（已兼容纯静态发布）'}
+        <span className="bucket-badge core" style={{ alignSelf: 'flex-start' }}>
+          {staticModeFlag ? 'GitHub Pages 零服务器在线' : '本地全栈模式'}
         </span>
       </header>
 
-      {/* 上半区：左侧控制与文案 + 右侧高保真 iPhone WhatsApp 实机模拟器 */}
+      {/* 上半区：控制与文案 + 电脑端/按需展开手机模拟器（真 iPhone 默认不套假手机框！） */}
       <div
         className="dashboard-grid"
-        style={{ alignItems: 'start', paddingBottom: '1.2rem' }}
+        style={{ alignItems: 'start', paddingBottom: '12px' }}
       >
         <div>
-          <section className="panel-block">
+          <section className="panel-block" style={{ boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker">
               <MessageCircle size={13} />
-              WHATSAPP DAILY DIGEST
+              今日 WhatsApp 推送文案
             </div>
-            <h3>WhatsApp 每日精选摘要配置</h3>
+            <h3>一键生成与复制推送摘要</h3>
             <p className="panel-desc">
-              修改期号、排版风格或 GitHub Pages 网址，右侧手机里的 WhatsApp 聊天气泡和封面卡片会实时同步更新。
+              支持切换期号与 3 种排版风格，复制后可直接发给朋友或粘贴到 WhatsApp。
             </p>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '0.75rem', marginBottom: '0.9rem' }}>
@@ -448,26 +451,33 @@ export const StudioPage: React.FC = () => {
           </section>
         </div>
 
-        {/* 右侧：高保真手机 WhatsApp 与专题双屏模拟器 */}
-        <div className="panel-block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
-          <div style={{ width: '100%', marginBottom: '0.8rem', textAlign: 'center' }}>
-            <div className="kicker" style={{ justifyContent: 'center' }}>
-              LIVE MOBILE SIMULATOR · 1:1 手机实景模拟
+        {/* 右侧：电脑端直接展示模拟器；真手机上默认收起避免“手机套假手机” */}
+        <div className="panel-block" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', boxShadow: 'var(--card-shadow)' }}>
+          <div style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', marginBottom: showMobileSimulator ? '12px' : 0 }}>
+            <div>
+              <div className="kicker">WhatsApp 聊天卡片预览</div>
+              <h3 style={{ margin: '2px 0 0', fontSize: '1.02rem' }}>收信样式模拟</h3>
             </div>
-            <h3 style={{ marginTop: '0.25rem' }}>你在手机 WhatsApp 里看到的样子</h3>
+            <button
+              type="button"
+              className="btn btn-subtle btn-sm"
+              onClick={() => setShowMobileSimulator((v) => !v)}
+            >
+              {showMobileSimulator ? '收起模拟器' : '展开预览'}
+            </button>
           </div>
-          <WhatsAppPhonePreview digest={digest} dailyItems={dailyItems} />
+          {showMobileSimulator && <WhatsAppPhonePreview digest={digest} dailyItems={dailyItems} />}
         </div>
       </div>
 
       {/* 下半区：JSON 校验导入器 + 一键复制给 Muse 的最新兴趣画像 */}
       <div className="dashboard-grid" style={{ paddingTop: 0 }}>
-        <section className="panel-block">
+        <section className="panel-block" style={{ boxShadow: 'var(--card-shadow)' }}>
           <div className="kicker">
             <FileJson size={13} />
-            MUSE CONTENT VALIDATOR & IMPORTER
+            每日内容 JSON 导入与校验
           </div>
-          <h3>每日内容 JSON 校验与导入</h3>
+          <h3>粘贴或上传 Muse 新稿</h3>
           <p className="panel-desc">
             提交到 GitHub <code>content/daily/YYYY-MM-DD.json</code> 前，可先在这里粘贴或上传校验 Schema，也可直接导入本地预览效果。
           </p>
