@@ -1,0 +1,39 @@
+{
+  "name": "muse-daily-magazine",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "《晨刊 · FOLIO MUSE》私人 AI 每日资讯杂志系统 — 六大杂志视觉主题、可解释个性化推荐引擎、深度九章专题页、WhatsApp 推送工坊与 Muse 自动化接入",
+  "scripts": {
+    "dev": "concurrently -n API,WEB -c green,cyan \"tsx watch server/index.ts\" \"vite\"",
+    "build": "vite build && tsc -p tsconfig.server.json",
+    "build:pages": "vite build && tsx scripts/build-pages.ts",
+    "start": "node dist/server/server/index.js",
+    "start:dev": "tsx server/index.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "import": "tsx scripts/import-json.ts",
+    "export-whatsapp": "tsx scripts/export-whatsapp.ts",
+    "typecheck": "tsc --noEmit && tsc -p tsconfig.server.json --noEmit"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "react-router-dom": "^6.28.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^5.0.0",
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.17",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.6"
+  }
+}

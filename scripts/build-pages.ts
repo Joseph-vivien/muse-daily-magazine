@@ -1,0 +1,197 @@
+import fs from 'node:fs';
+import path from 'node:path';
+import { DailyImportPayloadSchema, formatZodErrors } from '../shared/schema.js';
+import type { Article, DailyEdition } from '../shared/types.js';
+import { SEED_ARTICLES, SEED_BUCKET_HISTORY, SEED_EDITIONS } from '../server/data/seed-content.js';
+
+/**
+ * GitHub Pages 零服务器静态发布后处理脚本：
+ * 1. 合并内置演示期号 + 仓库 content/daily/*.json（严格 Zod Schema 校验）
+ * 2. 输出 dist/client/content/manifest.json 供纯静态浏览器推荐引擎读取
+ * 3. 为每篇文章生成独立 dist/client/article/<id>/index.html，注入 WhatsApp / Open Graph 封面预览卡片元标签
+ * 4. 生成 SPA 路由入口页与 404.html + .nojekyll，彻底消除 GitHub Pages 刷新 404 问题
+ */
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function toAbsoluteAssetUrl(publicSiteUrl: string, coverImage: string): string {
+  if (coverImage.startsWith('http://') || coverImage.startsWith('https://')) {
+    return coverImage;
+  }
+  const cleanSite = publicSiteUrl.replace(/\/$/, '');
+  const cleanPath = coverImage.startsWith('/') ? coverImage : `/${coverImage}`;
+  return `${cleanSite}${cleanPath}`;
+}
+
+function injectOpenGraphTags(
+  baseHtml: string,
+  meta: { title: string; description: string; image: string; url: string; type?: string }
+): string {
+  const ogBlock = [
+    `<title>${escapeHtml(meta.title)}</title>`,
+    `<meta name="description" content="${escapeHtml(meta.description)}" />`,
+    `<meta property="og:site_name" content="晨刊 · FOLIO MUSE" />`,
+    `<meta property="og:type" content="${meta.type || 'article'}" />`,
+    `<meta property="og:title" content="${escapeHtml(meta.title)}" />`,
+    `<meta property="og:description" content="${escapeHtml(meta.description)}" />`,
+    `<meta property="og:image" content="${escapeHtml(meta.image)}" />`,
+    `<meta property="og:url" content="${escapeHtml(meta.url)}" />`,
+    `<meta name="twitter:card" content="summary_large_image" />`,
+    `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
+    `<meta name="twitter:description" content="${escapeHtml(meta.description)}" />`,
+    `<meta name="twitter:image" content="${escapeHtml(meta.image)}" />`
+  ].join('\n    ');
+
+  let html = baseHtml
+    .replace(/<title>[\s\S]*?<\/title>/i, '')
+    .replace(/<meta\s+name="description"[^>]*>/i, '');
+
+  html = html.replace('</head>', `    ${ogBlock}\n  </head>`);
+  return html;
+}
+
+function main() {
+  const rootDir = process.cwd();
+  const distDir = path.join(rootDir, 'dist', 'client');
+  const indexHtmlPath = path.join(distDir, 'index.html');
+
+  if (!fs.existsSync(indexHtmlPath)) {
+    console.error('❌ 找不到 dist/client/index.html，请先运行 vite build');
+    process.exit(1);
+  }
+
+  const publicSiteUrl = (
+    process.env.PUBLIC_SITE_URL ||
+    process.env.PUBLIC_BASE_URL ||
+    'https://yourname.github.io/muse-daily-magazine'
+  ).replace(/\/$/, '');
+
+  // 1. 聚合内容：从内置种子起底，再叠加 content/daily/*.json
+  const articleMap = new Map<string, Article>();
+  for (const a of SEED_ARTICLES) articleMap.set(a.id, a);
+
+  const editionMap = new Map<string, DailyEdition>();
+  for (const e of SEED_EDITIONS) editionMap.set(e.date, e);
+
+  const dailyDir = path.join(rootDir, 'content', 'daily');
+  let customFileCount = 0;
+  if (fs.existsSync(dailyDir)) {
+    const files = fs
+      .readdirSync(dailyDir)
+      .filter((f) => f.endsWith('.json'))
+      .sort();
+
+    for (const file of files) {
+      const fullPath = path.join(dailyDir, file);
+      const raw = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
+      const parsed = DailyImportPayloadSchema.safeParse(raw);
+      if (!parsed.success) {
+        console.error(`❌ 文件 content/daily/${file} 未通过 Schema 校验：`);
+        for (const err of formatZodErrors(parsed.error)) {
+          console.error(`   - ${err.path}: ${err.message}`);
+        }
+        process.exit(1);
+      }
+
+      customFileCount += 1;
+      for (const art of parsed.data.articles) {
+        articleMap.set(art.id, art);
+      }
+
+      const edDate = parsed.data.edition?.date || parsed.data.articles[0].date;
+      const existing = editionMap.get(edDate);
+      const maxIssue = Array.from(editionMap.values()).reduce((m, e) => Math.max(m, e.issueNumber), 0);
+      editionMap.set(edDate, {
+        date: edDate,
+        issueNumber: parsed.data.edition?.issueNumber ?? existing?.issueNumber ?? maxIssue + 1,
+        title: parsed.data.edition?.title || `${edDate} · 每日精选`,
+        editorialNote: parsed.data.edition?.editorialNote || '由 Muse 研究并提交至 GitHub 自动发布的每日深度专刊。',
+        leadArticleId: parsed.data.edition?.leadArticleId || parsed.data.articles[0].id,
+        curatedArticleIds: Array.from(
+          new Set([...(existing?.curatedArticleIds || []), ...parsed.data.articles.map((a) => a.id)])
+        ),
+        isDemo: parsed.data.edition?.isDemo ?? parsed.data.articles.every((a) => a.isDemo)
+      });
+    }
+  }
+
+  const articles = Array.from(articleMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+  const editions = Array.from(editionMap.values()).sort((a, b) => b.date.localeCompare(a.date));
+
+  const manifest = {
+    generatedAt: new Date().toISOString(),
+    publicSiteUrl,
+    articles,
+    editions,
+    bucketHistory: SEED_BUCKET_HISTORY
+  };
+
+  // 2. 写出静态清单（dist/client 与 public 同步一份便于本地预览）
+  const distManifestDir = path.join(distDir, 'content');
+  fs.mkdirSync(distManifestDir, { recursive: true });
+  fs.writeFileSync(path.join(distManifestDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
+
+  const publicManifestDir = path.join(rootDir, 'public', 'content');
+  fs.mkdirSync(publicManifestDir, { recursive: true });
+  fs.writeFileSync(path.join(publicManifestDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
+
+  const baseHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+
+  // 3. 更新首页 index.html 的 Open Graph 卡片标签（使用最新头版封面）
+  const leadArt = articles[0];
+  if (leadArt) {
+    const homeHtml = injectOpenGraphTags(baseHtml, {
+      title: '晨刊 · FOLIO MUSE — 私人 AI 每日深度资讯杂志',
+      description: `今日精选：${leadArt.title}｜${leadArt.whatsappHook || leadArt.summary}`,
+      image: toAbsoluteAssetUrl(publicSiteUrl, leadArt.coverImage),
+      url: publicSiteUrl,
+      type: 'website'
+    });
+    fs.writeFileSync(indexHtmlPath, homeHtml, 'utf-8');
+  }
+
+  // 4. 为每篇文章生成独立静态入口页（WhatsApp 爬虫抓取每篇专属标题 + 导读 + 杂志封面大图！）
+  for (const art of articles) {
+    const articleDir = path.join(distDir, 'article', art.id);
+    fs.mkdirSync(articleDir, { recursive: true });
+    const artHtml = injectOpenGraphTags(baseHtml, {
+      title: `【${art.topic}】${art.title} — 晨刊 FOLIO MUSE`,
+      description: art.whatsappHook || art.summary,
+      image: toAbsoluteAssetUrl(publicSiteUrl, art.coverImage),
+      url: `${publicSiteUrl}/article/${art.id}`,
+      type: 'article'
+    });
+    fs.writeFileSync(path.join(articleDir, 'index.html'), artHtml, 'utf-8');
+  }
+
+  // 5. 为其他主要路由和历史日报生成静态入口页 + 404.html + .nojekyll
+  for (const route of ['themes', 'interests', 'archive', 'studio']) {
+    const routeDir = path.join(distDir, route);
+    fs.mkdirSync(routeDir, { recursive: true });
+    fs.writeFileSync(path.join(routeDir, 'index.html'), baseHtml, 'utf-8');
+  }
+
+  for (const ed of editions) {
+    const edDir = path.join(distDir, 'edition', ed.date);
+    fs.mkdirSync(edDir, { recursive: true });
+    fs.writeFileSync(path.join(edDir, 'index.html'), baseHtml, 'utf-8');
+  }
+
+  fs.writeFileSync(path.join(distDir, '404.html'), baseHtml, 'utf-8');
+  fs.writeFileSync(path.join(distDir, '.nojekyll'), '', 'utf-8');
+
+  console.log(`✅ GitHub Pages 静态发布构建完成！`);
+  console.log(`   - 合并文章：${articles.length} 篇（含 ${customFileCount} 个 content/daily/ 文件）`);
+  console.log(`   - 合并期号：${editions.length} 期`);
+  console.log(`   - 已为全部 ${articles.length} 篇专题生成独立 WhatsApp 封面预览页（Open Graph）`);
+  console.log(`   - 目标公网根路径：${publicSiteUrl}`);
+}
+
+main();

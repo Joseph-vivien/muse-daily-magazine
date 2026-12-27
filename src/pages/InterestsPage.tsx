@@ -1,0 +1,606 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Bookmark,
+  Compass,
+  Eye,
+  EyeOff,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+  Undo2,
+  X
+} from 'lucide-react';
+import { api, type ProfileDashboardResponse } from '@/lib/api';
+
+export const InterestsPage: React.FC = () => {
+  const [data, setData] = useState<ProfileDashboardResponse | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [savingMsg, setSavingMsg] = useState<string | null>(null);
+  const [newTopicInput, setNewTopicInput] = useState('');
+  const [ratioDraft, setRatioDraft] = useState({ core: 60, adjacent: 25, novel: 15 });
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.getProfile();
+      setData(res);
+      setRatioDraft(res.config.strategyRatio);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const notify = (msg: string) => {
+    setSavingMsg(msg);
+    window.setTimeout(() => setSavingMsg(null), 3000);
+  };
+
+  const handleSaveRatio = async () => {
+    const sum = ratioDraft.core + ratioDraft.adjacent + ratioDraft.novel;
+    if (sum <= 0) return;
+    const normalized = {
+      core: Math.round((ratioDraft.core / sum) * 100),
+      adjacent: Math.round((ratioDraft.adjacent / sum) * 100),
+      novel: 0
+    };
+    normalized.novel = Math.max(0, 100 - normalized.core - normalized.adjacent);
+    await api.updateConfig({ strategyRatio: normalized });
+    setRatioDraft(normalized);
+    notify(`推荐策略比例已更新为 ${normalized.core}% / ${normalized.adjacent}% / ${normalized.novel}%`);
+    await load();
+  };
+
+  const handleWeightChange = async (topic: string, weight: number) => {
+    if (!data) return;
+    const nextWeights = { ...data.config.manualTopicWeights, [topic]: weight };
+    await api.updateConfig({ manualTopicWeights: nextWeights });
+    notify(`已调整「${topic}」手动权重为 ${weight.toFixed(1)}x`);
+    await load();
+  };
+
+  const handleToggleHidden = async (topic: string) => {
+    if (!data) return;
+    const exists = data.config.hiddenTopics.includes(topic);
+    const nextHidden = exists
+      ? data.config.hiddenTopics.filter((t) => t !== topic)
+      : [...data.config.hiddenTopics, topic];
+    await api.updateConfig({ hiddenTopics: nextHidden });
+    notify(exists ? `已恢复显示「${topic}」主题` : `已暂时隐藏「${topic}」主题`);
+    await load();
+  };
+
+  const handleAddSubscribedTopic = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newTopicInput.trim();
+    if (!cleaned || !data) return;
+    if (data.config.subscribedTopics.includes(cleaned)) {
+      setNewTopicInput('');
+      return;
+    }
+    const next = [...data.config.subscribedTopics, cleaned];
+    await api.updateConfig({ subscribedTopics: next });
+    setNewTopicInput('');
+    notify(`已添加每日订阅主题「${cleaned}」`);
+    await load();
+  };
+
+  const handleRemoveSubscribedTopic = async (topic: string) => {
+    if (!data || data.config.subscribedTopics.length <= 1) return;
+    const next = data.config.subscribedTopics.filter((t) => t !== topic);
+    await api.updateConfig({ subscribedTopics: next });
+    notify(`已移出核心订阅栏「${topic}」`);
+    await load();
+  };
+
+  const handleRevokeFeedback = async (feedbackId: string) => {
+    await api.revokeFeedback(feedbackId);
+    notify('已撤销该反馈记录，兴趣分值与排序已自动重新计算');
+    await load();
+  };
+
+  const handleReset = async (mode: 'history' | 'all') => {
+    const confirmText =
+      mode === 'all'
+        ? '确定要清除所有点赞/点踩/阅读记录，并将推荐比例、主题权重与隐藏设置恢复为初始默认值吗？'
+        : '确定要清除所有点赞、点踩、收藏与阅读历史记录吗？（保留你的主题订阅与视觉风格设置）';
+    if (!window.confirm(confirmText)) return;
+    await api.resetProfile({
+      clearHistory: true,
+      resetPreferences: mode === 'all'
+    });
+    notify(mode === 'all' ? '已重置全部兴趣画像与推荐配置' : '已清除全部交互历史记录');
+    await load();
+  };
+
+  if (loading || !data) {
+    return (
+      <div style={{ padding: '4rem 0', textAlign: 'center', color: 'var(--ink-muted)' }}>
+        正在加载你的私人兴趣画像……
+      </div>
+    );
+  }
+
+  const { profile, config, activeFeedbacks, bookmarkedArticles } = data;
+  const subtopicEntries = Object.entries(profile.subtopicScores).sort((a, b) => b[1] - a[1]);
+  const likedRecords = activeFeedbacks.filter((f) => f.action === 'like');
+  const dislikedRecords = activeFeedbacks.filter((f) => f.action === 'dislike');
+
+  // 计算 4 日 20 篇预计配比预览
+  const ratioSum = Math.max(1, ratioDraft.core + ratioDraft.adjacent + ratioDraft.novel);
+  const previewCore = Math.round((ratioDraft.core / ratioSum) * 20);
+  const previewAdj = Math.round((ratioDraft.adjacent / ratioSum) * 20);
+  const previewNovel = Math.max(0, 20 - previewCore - previewAdj);
+
+  return (
+    <div style={{ padding: '2rem 0 3.5rem' }}>
+      <header className="edition-header-bar" style={{ paddingTop: 0 }}>
+        <div className="edition-heading-block">
+          <div className="kicker">READER PROFILE · 兴趣画像与推荐控制台</div>
+          <h2>你的阅读兴趣地图与收藏书架</h2>
+          <p className="edition-editorial-note">
+            算法的所有判断对你完全透明：随时查看各主题与跨界领域的实时分值、微调权重、隐藏主题、撤销任何一条赞/踩记录，或一键重置。
+          </p>
+        </div>
+        {savingMsg && (
+          <div className="bucket-badge core" role="status">
+            ✓ {savingMsg}
+          </div>
+        )}
+      </header>
+
+      <div className="dashboard-grid">
+        {/* 左主列：当前兴趣分布、手动权重与隐藏、跨界关联、收藏夹 */}
+        <div>
+          {/* 1. 当前兴趣分布与手动调整权重 / 隐藏主题 */}
+          <section className="panel-block">
+            <div className="kicker">INTEREST DISTRIBUTION</div>
+            <h3>当前兴趣分布与手动权重调节</h3>
+            <p className="panel-desc">
+              分值结合你的订阅主题、显式点赞/收藏、温和点踩与弱信号阅读时长实时计算。可拖动滑块设置手动权重（0.2x–2.0x）或暂时隐藏某主题。
+            </p>
+
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '1.05rem' }}>
+              {profile.topics.map((t) => (
+                <div
+                  key={t.topic}
+                  style={{
+                    padding: '0.85rem 1rem',
+                    border: '1px solid var(--border-hairline)',
+                    background: t.hidden ? 'var(--bg-subtle)' : 'var(--bg-page)',
+                    opacity: t.hidden ? 0.65 : 1
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                      <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.08rem' }}>{t.topic}</strong>
+                      {t.subscribed && <span className="bucket-badge core">每日主栏目</span>}
+                      {t.hidden && <span className="bucket-badge">已隐藏</span>}
+                      {t.interactionCount > 0 && (
+                        <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.73rem', color: 'var(--ink-muted)' }}>
+                          交互 {t.interactionCount} 次
+                        </span>
+                      )}
+                    </div>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem' }}>
+                      <strong style={{ fontFamily: 'var(--font-mono-base)', color: 'var(--accent-primary)', fontSize: '0.9rem' }}>
+                        {t.score} 分
+                      </strong>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void handleToggleHidden(t.topic)}
+                        title={t.hidden ? '恢复显示此主题' : '暂时隐藏此主题'}
+                      >
+                        {t.hidden ? <Eye size={14} /> : <EyeOff size={14} />}
+                        {t.hidden ? '恢复' : '隐藏'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="score-bar-track" style={{ height: '6px', marginBottom: '0.65rem' }}>
+                    <div className="score-bar-fill" style={{ width: `${Math.min(100, t.score)}%` }} />
+                  </div>
+
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontFamily: 'var(--font-ui)', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                    <span style={{ whiteSpace: 'nowrap' }}>手动权重：{t.manualWeight.toFixed(1)}x</span>
+                    <input
+                      type="range"
+                      min={0.2}
+                      max={2.0}
+                      step={0.1}
+                      value={t.manualWeight}
+                      className="range-slider"
+                      aria-label={`调整 ${t.topic} 手动权重`}
+                      onChange={(e) => void handleWeightChange(t.topic, Number(e.target.value))}
+                    />
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* 2. 跨领域关联与子主题画像 */}
+          <section className="panel-block">
+            <div className="kicker">
+              <Sparkles size={13} />
+              CROSS-DOMAIN DISCOVERY
+            </div>
+            <h3>识别到的跨领域关联与子主题热度</h3>
+            <p className="panel-desc">
+              当你同时关注两个领域（例如「科技」与「设计」），引擎会自动提高交叉桥梁（如「AI 创意工具与数字产品设计」）的探索权重。
+            </p>
+
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: '0.85rem', marginBottom: '1.2rem' }}>
+              {profile.crossDomainLinks.slice(0, 6).map((link) => (
+                <div
+                  key={link.bridgeName}
+                  style={{
+                    padding: '0.9rem 1rem',
+                    border: '1px solid var(--border-hairline)',
+                    background: 'var(--bg-page)'
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                    <span className="kicker">
+                      {link.from} × {link.to}
+                    </span>
+                    <span style={{ fontFamily: 'var(--font-mono-base)', fontSize: '0.78rem', color: 'var(--accent-primary)' }}>
+                      {link.strength}
+                    </span>
+                  </div>
+                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600, margin: '0.3rem 0 0.25rem' }}>
+                    {link.bridgeName}
+                  </div>
+                  <p style={{ margin: 0, fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                    {link.description}
+                  </p>
+                </div>
+              ))}
+            </div>
+
+            {subtopicEntries.length > 0 && (
+              <div>
+                <div className="kicker" style={{ marginBottom: '0.55rem' }}>
+                  已学习的细分兴趣子主题
+                </div>
+                <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  {subtopicEntries.slice(0, 14).map(([sub, val]) => (
+                    <span key={sub} className="bucket-badge">
+                      {sub} · {val}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </section>
+
+          {/* 3. 收藏文章书架 */}
+          <section className="panel-block">
+            <div className="kicker">
+              <Bookmark size={13} />
+              SAVED ARCHIVE
+            </div>
+            <h3>收藏的深度专题 ({bookmarkedArticles.length})</h3>
+            {bookmarkedArticles.length === 0 ? (
+              <p className="panel-desc" style={{ marginBottom: 0 }}>
+                尚未收藏文章。在首页或深度专题页点击「☆ 收藏」，它们会出现在你的私人藏书架中。
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem', marginTop: '0.8rem' }}>
+                {bookmarkedArticles.map((art) => (
+                  <div
+                    key={art.id}
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '0.8rem',
+                      padding: '0.8rem 1rem',
+                      border: '1px solid var(--border-hairline)',
+                      background: 'var(--bg-page)',
+                      flexWrap: 'wrap'
+                    }}
+                  >
+                    <div>
+                      <div className="kicker">
+                        {art.topic} · {art.date}
+                      </div>
+                      <Link to={`/article/${art.id}`} style={{ fontFamily: 'var(--font-display)', fontWeight: 600, fontSize: '1.02rem' }}>
+                        {art.title}
+                      </Link>
+                    </div>
+                    <Link to={`/article/${art.id}`} className="btn btn-subtle btn-sm">
+                      阅读
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+
+        {/* 右辅列：订阅主题管理、60/25/15 推荐比例、最近兴趣变化、探索新域、赞踩历史、清除与重置 */}
+        <div>
+          {/* 4. 每日订阅主题自定义（默认 5 个，可扩展） */}
+          <section className="panel-block">
+            <div className="kicker">DAILY TOPICS</div>
+            <h3>自定义每日主栏目 ({config.subscribedTopics.length})</h3>
+            <p className="panel-desc">
+              默认包含五个核心领域，可自由增删扩展。Muse 每日研究将优先围绕这些主题展开。
+            </p>
+            <div style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap', marginBottom: '0.9rem' }}>
+              {config.subscribedTopics.map((topic) => (
+                <span
+                  key={topic}
+                  className="bucket-badge core"
+                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.28rem 0.6rem' }}
+                >
+                  {topic}
+                  {config.subscribedTopics.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => void handleRemoveSubscribedTopic(topic)}
+                      aria-label={`移除订阅主题 ${topic}`}
+                      style={{
+                        border: 'none',
+                        background: 'transparent',
+                        cursor: 'pointer',
+                        padding: 0,
+                        display: 'inline-flex'
+                      }}
+                    >
+                      <X size={12} />
+                    </button>
+                  )}
+                </span>
+              ))}
+            </div>
+            <form onSubmit={(e) => void handleAddSubscribedTopic(e)} style={{ display: 'flex', gap: '0.5rem' }}>
+              <input
+                type="text"
+                value={newTopicInput}
+                onChange={(e) => setNewTopicInput(e.target.value)}
+                placeholder="新增兴趣领域（如：建筑、电影、心理学）"
+                style={{
+                  flex: 1,
+                  padding: '0.45rem 0.7rem',
+                  border: '1px solid var(--border-hairline)',
+                  background: 'var(--bg-page)',
+                  fontSize: '0.84rem'
+                }}
+              />
+              <button type="submit" className="btn btn-primary btn-sm">
+                <Plus size={14} />
+                添加
+              </button>
+            </form>
+          </section>
+
+          {/* 5. 可调推荐配比（默认 60 / 25 / 15） */}
+          <section className="panel-block">
+            <div className="kicker">EXPLORATION BALANCE</div>
+            <h3>推荐策略比例（多日累计平衡）</h3>
+            <p className="panel-desc">
+              默认 60% 已知兴趣 / 25% 相邻跨界 / 15% 全新领域。保存后将自动归一化至 100%。
+            </p>
+
+            {[
+              { key: 'core' as const, label: '已知核心兴趣' },
+              { key: 'adjacent' as const, label: '相邻兴趣与跨领域探索' },
+              { key: 'novel' as const, label: '全新未知领域探索' }
+            ].map((row) => (
+              <div key={row.key} style={{ marginBottom: '0.85rem' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontFamily: 'var(--font-ui)', fontSize: '0.82rem', marginBottom: '0.2rem' }}>
+                  <span>{row.label}</span>
+                  <strong style={{ fontFamily: 'var(--font-mono-base)' }}>{ratioDraft[row.key]}%</strong>
+                </div>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  step={5}
+                  value={ratioDraft[row.key]}
+                  className="range-slider"
+                  onChange={(e) => setRatioDraft((prev) => ({ ...prev, [row.key]: Number(e.target.value) }))}
+                />
+              </div>
+            ))}
+
+            <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)', marginBottom: '0.9rem' }}>
+              预计每 4 天（共 20 篇）平衡分配：核心 {previewCore} 篇 · 跨界 {previewAdj} 篇 · 新域 {previewNovel} 篇
+            </div>
+
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void handleSaveRatio()}>
+              保存探索配比
+            </button>
+          </section>
+
+          {/* 6. 探索过的新领域 */}
+          <section className="panel-block">
+            <div className="kicker">
+              <Compass size={13} />
+              EXPLORED FRONTIERS
+            </div>
+            <h3>探索过的新领域 ({profile.exploredNewTopics.length})</h3>
+            {profile.exploredNewTopics.length === 0 ? (
+              <p className="panel-desc" style={{ marginBottom: 0 }}>
+                阅读或点赞主订阅栏目之外的「新域发现」专题后，系统会在这里记录你新打开的兴趣疆域。
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {profile.exploredNewTopics.map((item) => (
+                  <div
+                    key={item.topic}
+                    style={{
+                      padding: '0.6rem 0.8rem',
+                      border: '1px solid var(--border-hairline)',
+                      background: 'var(--bg-page)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontFamily: 'var(--font-ui)',
+                      fontSize: '0.82rem'
+                    }}
+                  >
+                    <strong>{item.topic}</strong>
+                    <span style={{ color: 'var(--ink-muted)' }}>
+                      探索 {item.articleCount} 篇 · 点赞/收藏 {item.likedCount} 次
+                    </span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 7. 最近的兴趣变化 */}
+          <section className="panel-block">
+            <div className="kicker">RECENT SHIFTS</div>
+            <h3>最近的兴趣变化轨迹</h3>
+            {profile.recentChanges.length === 0 ? (
+              <p className="panel-desc" style={{ marginBottom: 0 }}>
+                暂无显式交互变动。试着给喜欢的文章点赞，这里会清晰呈现每次分值变化。
+              </p>
+            ) : (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                {profile.recentChanges.slice(0, 8).map((chg) => (
+                  <div
+                    key={chg.id}
+                    style={{
+                      padding: '0.58rem 0.78rem',
+                      borderLeft: `2px solid ${chg.delta >= 0 ? 'var(--accent-positive)' : 'var(--accent-danger)'}`,
+                      background: 'var(--bg-page)',
+                      fontFamily: 'var(--font-ui)',
+                      fontSize: '0.8rem'
+                    }}
+                  >
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem' }}>
+                      <strong>{chg.topic}</strong>
+                      <span style={{ fontFamily: 'var(--font-mono-base)', color: chg.delta >= 0 ? 'var(--accent-positive)' : 'var(--accent-danger)' }}>
+                        {chg.delta >= 0 ? `+${chg.delta}` : chg.delta}
+                      </span>
+                    </div>
+                    <div style={{ color: 'var(--ink-muted)', marginTop: '0.15rem' }}>{chg.reason}</div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+
+          {/* 8. 点赞与点踩记录（支持单条一键撤销） */}
+          <section className="panel-block">
+            <div className="kicker">FEEDBACK LOG</div>
+            <h3>点赞与点踩记录（支持撤销）</h3>
+
+            <div style={{ marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-ui)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.45rem' }}>
+                <ThumbsUp size={13} /> 点赞记录 ({likedRecords.length})
+              </div>
+              {likedRecords.length === 0 ? (
+                <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>暂无点赞记录</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {likedRecords.map((rec) => (
+                    <div
+                      key={rec.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.5rem 0.7rem',
+                        border: '1px solid var(--border-hairline)',
+                        background: 'var(--bg-page)',
+                        fontFamily: 'var(--font-ui)',
+                        fontSize: '0.78rem'
+                      }}
+                    >
+                      <Link to={`/article/${rec.articleId}`} style={{ flex: 1 }}>
+                        [{rec.articleTopic}] {rec.articleTitle}
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void handleRevokeFeedback(rec.id)}
+                        title="撤销此点赞"
+                      >
+                        <Undo2 size={12} /> 撤销
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontFamily: 'var(--font-ui)', fontSize: '0.8rem', fontWeight: 600, marginBottom: '0.45rem' }}>
+                <ThumbsDown size={13} /> 点踩记录 ({dislikedRecords.length})
+              </div>
+              {dislikedRecords.length === 0 ? (
+                <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>暂无点踩记录</div>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+                  {dislikedRecords.map((rec) => (
+                    <div
+                      key={rec.id}
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: '0.5rem',
+                        padding: '0.5rem 0.7rem',
+                        border: '1px solid var(--border-hairline)',
+                        background: 'var(--bg-page)',
+                        fontFamily: 'var(--font-ui)',
+                        fontSize: '0.78rem'
+                      }}
+                    >
+                      <Link to={`/article/${rec.articleId}`} style={{ flex: 1 }}>
+                        [{rec.articleTopic}] {rec.articleTitle}
+                      </Link>
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        onClick={() => void handleRevokeFeedback(rec.id)}
+                        title="撤销此点踩"
+                      >
+                        <Undo2 size={12} /> 撤销
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* 9. 清除历史与重置推荐 */}
+          <section className="panel-block" style={{ borderColor: 'var(--accent-danger)' }}>
+            <div className="kicker" style={{ color: 'var(--accent-danger)' }}>
+              DATA CONTROL
+            </div>
+            <h3>清除历史与重置推荐</h3>
+            <p className="panel-desc">
+              所有兴趣数据保存在本地 `data/` 目录。可随时清理历史重新开始训练，或完全恢复默认推荐策略。
+            </p>
+            <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-subtle btn-sm" onClick={() => void handleReset('history')}>
+                <Trash2 size={13} />
+                仅清除交互历史
+              </button>
+              <button type="button" className="btn btn-danger btn-sm" onClick={() => void handleReset('all')}>
+                <RotateCcw size={13} />
+                完全重置推荐画像
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+};

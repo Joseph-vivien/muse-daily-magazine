@@ -1,0 +1,157 @@
+{
+  "edition": {
+    "date": "2026-12-28",
+    "issueNumber": 128,
+    "title": "第 128 期 · Muse 示例导入期号（明确标注：演示内容）",
+    "editorialNote": "【演示导入数据包】用于测试 CLI（npm run import）、网页导入器（/studio）以及 Muse API 校验与发布流程。",
+    "isDemo": true
+  },
+  "articles": [
+    {
+      "id": "2026-12-28-demo-perovskite-architectural-glass",
+      "date": "2026-12-28",
+      "topic": "科技",
+      "subtopics": ["低碳材料", "空间美学", "AI创意工具"],
+      "tags": ["科技", "建筑", "演示内容", "清洁能源"],
+      "eventClusterId": "cluster-demo-perovskite-bipv-2026",
+      "title": "【演示导入样例】会发电的透明玻璃幕墙：柔性钙钛矿薄膜离日常建筑还有多远",
+      "subtitle": "本篇为交付测试样例，验证 Schema 校验、九章排版与独立分享链接生成。",
+      "summary": "半透明与柔性钙钛矿光伏薄膜正在尝试把城市写字楼幕墙与低功耗室内设备变成隐形微电站，但户外长周期封装耐候性仍是商业化必过的硬门槛。",
+      "whatsappHook": "（演示样例）半透明光伏玻璃与柔性薄膜正走向建筑立面和室内微光设备，解析其真实商业化进度。",
+      "coverImage": "/images/cover-timber-arch.jpg",
+      "coverCaption": "演示素材 · 现代低碳建筑表皮与自然光线",
+      "coverCredit": "演示示例数据 · FOLIO MUSE",
+      "readingTimeMinutes": 5,
+      "complexity": "standard",
+      "qualityScore": 91,
+      "noveltyHint": 87,
+      "isDemo": true,
+      "defaultRecommendationReason": "【演示样例】横跨科技与建筑美学，展示 Muse 每日自动导入后的专题呈现效果。",
+      "sections": {
+        "whatHappened": {
+          "lead": "全球多家光伏材料实验室与建筑光伏一体化（BIPV）企业正加速测试大面积柔性及半透明钙钛矿薄膜组件，试图弥补传统深蓝晶硅板笨重、不透光且难以融入现代建筑立面的遗憾。",
+          "keyFacts": [
+            "钙钛矿与晶硅叠层电池在实验室口径已屡次刷新光电转换效率纪录，且在弱光、散射光条件下表现突出。",
+            "半透明光伏玻璃可同时承担遮阳隔热与辅助发电双重角色，适配高密度都市的立面改造需求。",
+            "量产爬坡的核心工程瓶颈集中在湿热气候下的长期衰减抑制、大面积均匀涂布与环保防铅渗漏封装。"
+          ]
+        },
+        "timeline": [
+          {
+            "date": "2009",
+            "title": "钙钛矿光伏原型首次问世",
+            "description": "实验室初始光电效率仅约 3.8%，但极低的材料合成门槛立刻吸引了全球材料界目光。",
+            "significance": "origin",
+            "epistemic": "fact"
+          },
+          {
+            "date": "2022—2024",
+            "title": "叠层效率跨过 30% 大关并进入百兆瓦级中试线",
+            "description": "研发重点由实验室小面积冲纪录全面转向大面积组件良率与加速老化测试。",
+            "significance": "turning_point",
+            "epistemic": "fact"
+          },
+          {
+            "date": "2025—2026",
+            "title": "室内微光硬件与示范建筑幕墙率先试点",
+            "description": "在温湿度温和的室内设备及建筑试点立面上，薄膜光伏开始积累真实户外与商用的运行曲线。",
+            "significance": "recent",
+            "epistemic": "analysis"
+          }
+        ],
+        "deepCauses": [
+          {
+            "factor": "高密度城市屋顶面积有限，垂直立面潜力巨大",
+            "stakeholder": "城市规划与绿色建筑开发商",
+            "explanation": "高层写字楼屋顶占比很小，真正承接大量日照的是四周幕墙；只要透光率与美观度达标，立面发电可有效抵消夏季楼宇空调高峰负荷。",
+            "epistemic": "analysis"
+          },
+          {
+            "factor": "低功耗物联网终端寻求彻底摆脱一次性干电池",
+            "stakeholder": "硬件厂商与企业运维方",
+            "explanation": "电子价签、环境传感器和智能窗帘控制器耗电极低，借助室内灯光即可永久自供电，商业回报周期远短于大型电站。",
+            "epistemic": "analysis"
+          }
+        ],
+        "perspectives": {
+          "controversySummary": "行业共识认可其效率潜力，但对户外 20 年级商业质保何时真正兑现存在明显分歧。",
+          "viewpoints": [
+            {
+              "stance": "分阶段商用乐观派",
+              "holder": "新材料创业团队与绿色建筑设计师",
+              "argument": "不必一步到位去沙漠电站和成熟晶硅拼价格，先从室内弱光消费电子、轻质车顶和城市公共建筑示范幕墙切入，边收现金流边迭代寿命。",
+              "evidence": "已有国际消费电子与零售设施供应商在室内弱光微光伏模组上开展小批量商用验证。",
+              "quote": "「最好的新技术切入点，往往是旧技术根本无能为力的缝隙市场。」"
+            },
+            {
+              "stance": "长周期实证审慎派",
+              "holder": "传统光伏电站投资人与第三方检测机构",
+              "argument": "户外昼夜温差、紫外线与台风暴雨的真实考验无法完全用实验室几十天加速老化替代，缺乏多年户外实测数据前大型建筑业主难以承担更换成本。",
+              "evidence": "主流建筑玻璃设计使用寿命普遍要求 25—30 年，远高于目前早期钙钛矿单结样品的历史验证时长。"
+            }
+          ]
+        },
+        "deepHighlights": {
+          "items": [
+            {
+              "title": "「阴影容忍度」与弱光表现是城市幕墙的隐藏胜负手",
+              "detail": "城市楼宇间遮挡频繁，传统串联硅板局部被挡容易拖累整串出力，而薄膜架构与弱光响应在漫射光下更具韧性。",
+              "epistemic": "analysis"
+            },
+            {
+              "title": "阻隔水汽的超薄封装膜成本占比惊人",
+              "detail": "钙钛矿晶格天生畏惧水氧，真正卡住柔性组件价格下探的常常不是核心吸光层，而是昂贵的高阻隔封装材料。",
+              "epistemic": "fact"
+            }
+          ]
+        },
+        "impacts": {
+          "industry": "打通建筑幕墙玻璃制造与薄膜半导体涂布工艺，催生高审美绿色建材细分市场。",
+          "society": "助力城市存量高楼逐步走向近零能耗，减轻极端高温季节的城市电网尖峰负担。",
+          "individuals": "未来随身低功耗阅读器、居家环境传感器与遮阳玻璃或许能在不知不觉间完成微能量自给。"
+        },
+        "futureOutlook": {
+          "scenarios": [
+            {
+              "scenario": "情景一：室内微光硬件与轻量便携能源率先规模化",
+              "likelihood": "较高",
+              "timeframe": "未来 1—3 年",
+              "description": "温湿度稳定的室内场景成为柔性薄膜最先实现健康盈利的商业滩头阵地。",
+              "uncertainties": "需与超低功耗电池成本持续竞争。"
+            },
+            {
+              "scenario": "情景二：钙钛矿-晶硅叠层进入新建高端低碳地标幕墙",
+              "likelihood": "中等",
+              "timeframe": "未来 3—5 年",
+              "description": "随着户外实证衰减曲线透明化与保险机制介入，在新建公共文化建筑中扩大试点。",
+              "uncertainties": "铅元素闭环回收规范与大组件量产良率仍待观察。"
+            }
+          ],
+          "keyUncertainties": [
+            "真实户外 5—10 年连续运行后的衰减率公开实测数据。",
+            "全球各地建筑节能规范对立面发电补贴的持续性。"
+          ]
+        },
+        "evidenceBoundaryNote": "【演示样例声明】本文件为《晨刊 · FOLIO MUSE》交接包内置示例 JSON，用于演示和验证 Schema 校验与一键发布流程，不作为当日突发新闻报道。"
+      },
+      "sources": [
+        {
+          "title": "NREL — Best Research-Cell Efficiency Chart",
+          "publisher": "National Renewable Energy Laboratory (NREL)",
+          "url": "https://www.nrel.gov/pv/cell-efficiency.html",
+          "type": "official",
+          "reliabilityScore": 98,
+          "note": "官方基准记录：全球光伏电池实验室效率演进权威图谱"
+        },
+        {
+          "title": "IEA PVPS — Building Integrated Photovoltaics (BIPV) Programme",
+          "publisher": "International Energy Agency (IEA)",
+          "url": "https://iea-pvps.org/",
+          "type": "official",
+          "reliabilityScore": 96,
+          "note": "国际能源署研究计划：建筑光伏一体化标准与实践"
+        }
+      ]
+    }
+  ]
+}
