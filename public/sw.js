@@ -1,5 +1,5 @@
-/* 《晨刊》轻量 PWA 离线缓存 Service Worker（支持地铁/航班弱网秒开） */
-const CACHE_NAME = 'folio-muse-offline-v3';
+/* 《晨刊》轻量 PWA 离线缓存 Service Worker（v4 · 严格避免旧脚本错配） */
+const CACHE_NAME = 'folio-muse-offline-v4';
 
 self.addEventListener('install', () => {
   self.skipWaiting();
@@ -23,13 +23,13 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // 静态图片与打包资源：缓存优先 + 后台静默更新，弱网秒开不白屏
-  if (/\.(jpg|jpeg|png|webp|svg|css|js|webmanifest)$/i.test(url.pathname)) {
+  // 仅对图片和图标使用缓存优先，确保 JS/CSS/HTML 始终走网络优先以防版本错配
+  if (/\.(jpg|jpeg|png|webp|svg|ico)$/i.test(url.pathname)) {
     event.respondWith(
       caches.match(req).then((cached) => {
         const fetched = fetch(req)
           .then((res) => {
-            if (res && res.status === 200) {
+            if (res && res.ok && res.type === 'basic') {
               const clone = res.clone();
               caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
             }
@@ -42,11 +42,11 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // 页面与每日内容清单：网络优先（第一时间看最新一期），离线自动回退上次缓存
+  // HTML / JS / CSS / 内容清单：永远网络优先，仅断网时回退缓存
   event.respondWith(
     fetch(req)
       .then((res) => {
-        if (res && res.status === 200) {
+        if (res && res.ok && res.type === 'basic') {
           const clone = res.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(req, clone));
         }

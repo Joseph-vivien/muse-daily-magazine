@@ -274,6 +274,18 @@ export const ArticlePage: React.FC = () => {
     () => (detail ? buildEnrichedArticleVisuals(detail.article) : []),
     [detail]
   );
+  const storyDeckPhotos = useMemo(() => {
+    if (!detail) return [];
+    const urls: string[] = [resolveSmartCoverImage(detail.article)];
+    for (const v of resolvedVisuals) {
+      if (v.kind === 'photo') {
+        if (v.imageUrl) urls.push(v.imageUrl);
+        if (v.secondaryImageUrl) urls.push(v.secondaryImageUrl);
+        if (v.tertiaryImageUrl) urls.push(v.tertiaryImageUrl);
+      }
+    }
+    return urls;
+  }, [detail, resolvedVisuals]);
   const visualsAt = (placement: ArticleVisual['placement']) =>
     resolvedVisuals.filter((v) => v.placement === placement);
 
@@ -313,18 +325,6 @@ export const ArticlePage: React.FC = () => {
     sec.timeline.find((t) => t.significance === 'turning_point') || sec.timeline[sec.timeline.length - 1];
 
   // 为「60 秒横滑图卡（小红书式翻页）」组装 5 张满图高重点卡片
-  const storyDeckPhotos = useMemo(() => {
-    const urls: string[] = [resolveSmartCoverImage(article)];
-    for (const v of resolvedVisuals) {
-      if (v.kind === 'photo') {
-        if (v.imageUrl) urls.push(v.imageUrl);
-        if (v.secondaryImageUrl) urls.push(v.secondaryImageUrl);
-        if (v.tertiaryImageUrl) urls.push(v.tertiaryImageUrl);
-      }
-    }
-    return urls;
-  }, [article, resolvedVisuals]);
-
   const storyDeckCards = [
     {
       step: '01 / 05 · 核心结论',
