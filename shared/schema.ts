@@ -77,6 +77,21 @@ export const SourceLinkSchema = z.object({
   note: z.string().optional()
 });
 
+export const ArticleVideoSchema = z.object({
+  title: z.string().min(2, '视频标题不能为空'),
+  url: z
+    .string()
+    .url('视频链接必须是有效的 http/https URL')
+    .refine((u) => u.startsWith('http://') || u.startsWith('https://'), '仅支持 http 或 https 链接'),
+  platform: z.enum(['youtube', 'bilibili', 'official', 'vimeo']).default('youtube'),
+  embedUrl: z.string().url().optional(),
+  thumbnail: z.string().optional(),
+  duration: z.string().optional(),
+  channel: z.string().optional(),
+  whyWatch: z.string().optional(),
+  isSearchPortal: z.boolean().optional()
+});
+
 export const ArticleVisualSchema = z.object({
   placement: z.enum([
     'after_facts',
@@ -151,6 +166,7 @@ export const ArticleSchema = z.object({
   defaultRecommendationReason: z.string().optional(),
   sections: ArticleSectionsSchema,
   sources: z.array(SourceLinkSchema).min(1, '至少提供 1 个真实可点击的信息来源'),
+  videos: z.array(ArticleVideoSchema).optional(),
   createdAt: z.string().optional()
 });
 

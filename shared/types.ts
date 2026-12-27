@@ -82,6 +82,18 @@ export interface SourceLink {
   note?: string;
 }
 
+export interface ArticleVideo {
+  title: string;
+  url: string;
+  platform: 'youtube' | 'bilibili' | 'official' | 'vimeo';
+  embedUrl?: string;
+  thumbnail?: string;
+  duration?: string;
+  channel?: string;
+  whyWatch?: string;
+  isSearchPortal?: boolean;
+}
+
 export interface ArticleVisual {
   placement:
     | 'after_facts'
@@ -159,6 +171,8 @@ export interface Article {
   defaultRecommendationReason?: string; // 兜底或编辑手写推荐语
   sections: ArticleSections;
   sources: SourceLink[];
+  /** 相关实拍/解说视频（支持页内直接播放 YouTube/B站 或一键跳转原片） */
+  videos?: ArticleVideo[];
   createdAt?: string;
 }
 

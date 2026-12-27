@@ -2063,3 +2063,319 @@ textarea {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 }
+
+/* ==========================================================================
+   新增：iPhone 强视觉锚点阅读模块（视频影院卡 / 横滑时间轴 / 重点大字结论 / 折叠细节）
+   ========================================================================== */
+
+/* 强视觉重点总纲卡（第一眼直击核心结论） */
+.hero-focus-anchor {
+  background: var(--bg-surface);
+  border: 0.5px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
+  padding: 18px;
+  margin-bottom: 18px;
+}
+
+.hero-focus-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  color: var(--ink-inverse);
+  background: var(--accent-primary);
+  padding: 4px 11px;
+  border-radius: var(--radius-pill);
+  margin-bottom: 12px;
+}
+
+.hero-focus-headline {
+  margin: 0 0 14px;
+  font-size: 1.22rem;
+  font-weight: 800;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--ink-primary);
+}
+
+.focus-key-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-top: 12px;
+  border-top: 0.5px solid var(--border-hairline);
+}
+
+.focus-key-item {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 10px;
+  align-items: flex-start;
+}
+
+.focus-key-tag {
+  font-size: 0.72rem;
+  font-weight: 800;
+  color: var(--accent-primary);
+  background: var(--bg-accent-soft);
+  padding: 3px 0;
+  text-align: center;
+  border-radius: 6px;
+  margin-top: 3px;
+}
+
+.focus-key-text {
+  font-size: 0.94rem;
+  font-weight: 500;
+  line-height: 1.62;
+  color: var(--ink-primary);
+}
+
+/* 精选视频影院卡（支持页内直接播放 + B站/YouTube 一键直达） */
+.video-cinema-card {
+  background: var(--bg-surface);
+  border: 0.5px solid var(--border-hairline);
+  border-radius: var(--radius-md);
+  box-shadow: var(--card-shadow);
+  padding: 14px;
+  margin: 18px 0 20px;
+}
+
+.video-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.video-platform-hint {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--ink-muted);
+}
+
+.video-player-shell {
+  border-radius: 12px;
+  overflow: hidden;
+  border: 0.5px solid var(--border-hairline);
+  background: var(--bg-page);
+}
+
+.video-poster-trigger {
+  position: relative;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: none;
+  background: #111216;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.video-poster-scrim {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.1) 0%, rgba(0, 0, 0, 0.58) 100%);
+}
+
+.video-play-circle {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  color: #111216;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.32);
+  transition: transform 150ms ease;
+}
+
+.video-poster-trigger:active .video-play-circle {
+  transform: translate(-50%, -50%) scale(0.93);
+}
+
+.video-poster-badge {
+  position: absolute;
+  left: 12px;
+  bottom: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  background: rgba(15, 16, 20, 0.74);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #ffffff;
+  font-size: 0.74rem;
+  font-weight: 600;
+}
+
+.video-iframe-ratio {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000000;
+}
+
+.video-iframe-ratio iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.video-meta-body {
+  padding: 12px 13px 13px;
+}
+
+.video-meta-title {
+  margin: 0 0 6px;
+  font-size: 0.96rem;
+  font-weight: 700;
+  line-height: 1.42;
+  color: var(--ink-primary);
+}
+
+.video-meta-why {
+  margin: 0 0 11px;
+  font-size: 0.84rem;
+  line-height: 1.55;
+  color: var(--ink-secondary);
+}
+
+.video-action-row {
+  display: flex;
+  gap: 8px;
+}
+
+.video-extra-list {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 0.5px solid var(--border-hairline);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.video-extra-link {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+/* 章节大号结论锚点（第一眼立刻知道这章说什么！） */
+.chapter-anchor-statement {
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border-radius: 12px;
+  background: var(--key-sentence-bg);
+  border-left: 4px solid var(--accent-primary);
+  font-size: 1.06rem;
+  font-weight: 700;
+  line-height: 1.52;
+  color: var(--ink-primary);
+}
+
+/* 横向滑卡时间轴（彻底取代占满两屏的冗长文字经历墙！） */
+.timeline-swipe-row {
+  display: flex;
+  gap: 11px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 2px 2px 8px;
+  margin: 0 -2px 10px;
+}
+
+.timeline-swipe-row::-webkit-scrollbar {
+  display: none;
+}
+
+.timeline-swipe-card {
+  flex: 0 0 82%;
+  scroll-snap-align: start;
+  padding: 14px 15px;
+  border-radius: 14px;
+  background: var(--bg-surface);
+  border: 0.5px solid var(--border-hairline);
+  box-shadow: var(--card-shadow);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.timeline-swipe-card.is-turning {
+  border: 1.5px solid var(--accent-primary);
+  background: var(--key-sentence-bg);
+}
+
+.timeline-year-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.84rem;
+  font-weight: 800;
+  color: var(--accent-primary);
+}
+
+.timeline-card-title {
+  margin: 0;
+  font-size: 1.02rem;
+  font-weight: 800;
+  line-height: 1.38;
+  color: var(--ink-primary);
+}
+
+.timeline-card-desc {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+/* 折叠深度细节触发条（干净克制，想看细讲再展开，平时绝不糊屏！） */
+.detail-toggle-btn {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 0.5px solid var(--border-hairline);
+  background: var(--bg-surface);
+  color: var(--accent-primary);
+  font-size: 0.84rem;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.detail-expanded-box {
+  margin-top: 8px;
+  padding: 13px 14px;
+  border-radius: 10px;
+  background: var(--bg-surface);
+  border: 0.5px solid var(--border-hairline);
+  font-size: 0.92rem;
+  line-height: 1.76;
+  color: var(--ink-secondary);
+}
+
+@media (min-width: 768px) {
+  .timeline-swipe-card {
+    flex: 0 0 46%;
+  }
+}

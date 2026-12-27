@@ -17,7 +17,8 @@ Muse，请帮我建一个每天早上 7:30 执行的每日定时任务（Daily S
 2. 搜索过去 24—72 小时内 5 件最有深度价值的全球新动态，为我写 5 篇简明有重点的中文深度专题 JSON（符合仓库里 muse-handoff/ARTICLE_SCHEMA.json 的结构）：
    - 必须使用你真实访问核验过的原始来源 URL（sources），严禁编造链接；资料不足时在 evidenceBoundaryNote 如实说明；
    - 明确区分已证实事实、分析观点、预测展望，善用「关键词引号」和具体数字，每篇给 1—2 句精彩引语 quote；
-   - 【为你减负】：coverImage 直接填 "auto" 即可，sections.visuals 也可以完全留空！我的网站会自动按关键词替每篇配齐高清封面与 8—10 张全篇实景画廊和一图看懂图解。
+   - 【为你减负】：coverImage 直接填 "auto" 即可，sections.visuals 也可以完全留空！我的网站会自动按关键词替每篇配齐高清封面与 8—10 张全篇实景画廊和一图看懂卡片。
+   - 【视频加分】：如果你在本次研究里顺手找到了真实核验过的 YouTube 或 B站视频链接，可以放进文章的 videos 数组（title、url、platform、whyWatch），我的 iPhone 网页会自动展示页内播放器！没找到也可留空，系统会自动提供一键直达 B站/YouTube 实拍入口。
    - 正式研究请将 isDemo 设为 false。
 
 3. 发布与推送：

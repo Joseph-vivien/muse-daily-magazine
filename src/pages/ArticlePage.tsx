@@ -24,22 +24,17 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import type { Article, ArticleVisual, EpistemicTag, ThemeId } from '@shared/types';
+import type { Article, ArticleVisual, ThemeId } from '@shared/types';
 import { buildEnrichedArticleVisuals, resolveSmartCoverImage } from '@shared/visualEnricher';
 import { api, type ArticleDetailResponse } from '@/lib/api';
 import { useTheme } from '@/context/ThemeContext';
 import { renderHighlightedText, splitMobileParagraphs } from '@/lib/editorialHighlight';
 import { EditorialImage } from '@/components/EditorialImage';
 import { EditorialVisualBlock } from '@/components/EditorialVisualBlock';
+import { ArticleVideoSection } from '@/components/ArticleVideoSection';
 import { AudioBriefPlayer } from '@/components/AudioBriefPlayer';
 import { FeedbackActions } from '@/components/FeedbackActions';
 import { QuoteCardModal } from '@/components/QuoteCardModal';
-
-const EPISTEMIC_META: Record<EpistemicTag, { label: string; className: string }> = {
-  fact: { label: '事实', className: 'fact' },
-  analysis: { label: '分析', className: 'analysis' },
-  prediction: { label: '展望', className: 'prediction' }
-};
 
 const SOURCE_TYPE_LABELS: Record<string, string> = {
   official: '官方资料',
@@ -50,7 +45,7 @@ const SOURCE_TYPE_LABELS: Record<string, string> = {
 };
 
 const SIGNIFICANCE_LABELS: Record<string, string> = {
-  origin: '起源',
+  origin: '起点',
   turning_point: '关键转折',
   milestone: '里程碑',
   recent: '最新进展'
@@ -69,15 +64,23 @@ function formatShortArticleDate(dateStr: string): string {
   return `${parts[1]}月${parts[2]}日`;
 }
 
-/** 从多方观点中挑出最具感染力的一句金句，用于杂志中段呼吸断点 */
+/** 截断提取第一句核心主旨，让「重点图文模式」一眼抓重点、不被长段落淹没 */
+function extractFirstSentence(text: string, maxChars = 68): { head: string; hasMore: boolean } {
+  const clean = text.trim();
+  const m = clean.match(/^[^。！？]+[。！？]/);
+  if (m && m[0].length <= maxChars + 18 && m[0].length < clean.length - 6) {
+    return { head: m[0], hasMore: true };
+  }
+  if (clean.length > maxChars) {
+    return { head: `${clean.slice(0, maxChars)}…`, hasMore: true };
+  }
+  return { head: clean, hasMore: false };
+}
+
 function pickFeaturedQuote(article: Article): { text: string; holder: string; stance: string } {
   const withQuote = article.sections.perspectives.viewpoints.find((v) => v.quote && v.quote.trim());
   if (withQuote && withQuote.quote) {
-    return {
-      text: withQuote.quote,
-      holder: withQuote.holder,
-      stance: withQuote.stance
-    };
+    return { text: withQuote.quote, holder: withQuote.holder, stance: withQuote.stance };
   }
   return {
     text: `「${article.whatsappHook || article.summary}」`,
@@ -97,13 +100,13 @@ export const ArticlePage: React.FC = () => {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [showExplore, setShowExplore] = useState(false);
 
-  // 简悦沉浸阅读交互状态
-  const [readMode, setReadMode] = useState<'full' | 'skim'>('full');
+  // 核心交互：默认进入「重点图文模式」（满屏大图+视频+大字结论+可展开细节），随时一键切换「展开全部原文」
+  const [viewMode, setViewMode] = useState<'focus' | 'deep'>('focus');
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>(() => {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('folio-muse-font-size') : null;
     return saved === 'sm' || saved === 'lg' ? saved : 'md';
   });
-  const [expandedEvidence, setExpandedEvidence] = useState<Record<number, boolean>>({});
+  const [expandedBlocks, setExpandedBlocks] = useState<Record<string, boolean>>({});
   const [showTocDrawer, setShowTocDrawer] = useState(false);
   const [showReaderSettings, setShowReaderSettings] = useState(false);
   const [showShareSheet, setShowShareSheet] = useState(false);
@@ -123,7 +126,7 @@ export const ArticlePage: React.FC = () => {
     if (!id) return;
     setLoading(true);
     setError(null);
-    setExpandedEvidence({});
+    setExpandedBlocks({});
     setShowTocDrawer(false);
     setShowReaderSettings(false);
     setShowShareSheet(false);
@@ -142,7 +145,6 @@ export const ArticlePage: React.FC = () => {
     };
   }, [id]);
 
-  // 阅读进度与弱信号阅读时长
   useEffect(() => {
     if (!id) return;
     maxScrollRef.current = 0;
@@ -162,9 +164,7 @@ export const ArticlePage: React.FC = () => {
       const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
       const ratio = Math.min(1, Math.max(0, window.scrollY / scrollable));
       setReadProgress(Math.round(ratio * 100));
-      if (ratio > maxScrollRef.current) {
-        maxScrollRef.current = ratio;
-      }
+      if (ratio > maxScrollRef.current) maxScrollRef.current = ratio;
       if (ratio >= 0.55 && !markedReadRef.current) {
         markedReadRef.current = true;
         flushSignal(true);
@@ -191,6 +191,12 @@ export const ArticlePage: React.FC = () => {
       flushSignal(false);
     };
   }, [id]);
+
+  const toggleBlock = (key: string) => {
+    setExpandedBlocks((prev) => ({ ...prev, [key]: !prev[key] }));
+  };
+
+  const isExpanded = (key: string) => viewMode === 'deep' || Boolean(expandedBlocks[key]);
 
   const handleCopyShareUrl = async () => {
     try {
@@ -249,28 +255,24 @@ export const ArticlePage: React.FC = () => {
   const maxChartVal =
     sec.deepHighlights.chart?.data.reduce((m, d) => Math.max(m, Math.abs(d.value)), 0) || 1;
 
-  const autoProfileMetrics = [
-    {
-      label: '信源可靠度',
-      value: Math.round(
-        article.sources.reduce((a, s) => a + s.reliabilityScore, 0) / Math.max(1, article.sources.length)
-      ),
-      unit: '分'
-    },
-    { label: '分析深度', value: article.qualityScore, unit: '分' },
-    { label: '视角新颖度', value: article.noveltyHint ?? 82, unit: '分' },
-    { label: '与你的兴趣匹配', value: Math.round(recommendation?.scoreBreakdown.interestMatch ?? 76), unit: '分' }
-  ];
+  // 统计本篇高清实景图总数（封面 + 正文全部实景图）
+  const photoCount =
+    1 +
+    resolvedVisuals.reduce((sum, v) => {
+      if (v.kind !== 'photo') return sum;
+      return sum + (v.imageUrl ? 1 : 0) + (v.secondaryImageUrl ? 1 : 0) + (v.tertiaryImageUrl ? 1 : 0);
+    }, 0);
+
+  const turningPoint =
+    sec.timeline.find((t) => t.significance === 'turning_point') || sec.timeline[sec.timeline.length - 1];
 
   const tocItems = [
-    { href: '#section-facts', label: '01 到底发生了什么' },
-    { href: '#section-timeline', label: '02 完整来龙去脉' },
-    { href: '#section-causes', label: '03 深层推动原因' },
-    { href: '#section-perspectives', label: '04 正反交锋观点' },
-    { href: '#section-highlights', label: '05 关键细节与数据' },
-    { href: '#section-impacts', label: '06 与你何干' },
-    { href: '#section-outlook', label: '07 未来走向展望' },
-    { href: '#section-sources', label: '08 核验信息来源' }
+    { href: '#section-video', label: '🎬 现场实拍视频与双图' },
+    { href: '#section-timeline', label: '01 来龙去脉（横滑卡片）' },
+    { href: '#section-causes', label: '02 为什么会这样' },
+    { href: '#section-perspectives', label: '03 两派怎么吵' },
+    { href: '#section-impacts', label: '04 核心数据与你何干' },
+    { href: '#section-outlook', label: '05 未来走向与来源' }
   ];
 
   const issueLabel =
@@ -280,10 +282,9 @@ export const ArticlePage: React.FC = () => {
 
   return (
     <article>
-      {/* 顶部细阅读进度条 */}
       <div className="reading-progress-bar" style={{ width: `${readProgress}%` }} />
 
-      {/* 纯正「简悦」52px 吸顶阅读栏（无臃肿报头，全屏聚焦阅读） */}
+      {/* iPhone 极简 52px 毛玻璃顶栏 */}
       <header className="zen-reader-topbar">
         <Link to="/" className="zen-back-btn" aria-label="返回今日精选">
           <ArrowLeft size={18} />
@@ -313,31 +314,24 @@ export const ArticlePage: React.FC = () => {
         </div>
       </header>
 
-      {/* 语音播报条（按需展开） */}
       {showAudioPlayer && (
         <div style={{ marginTop: '12px' }}>
           <AudioBriefPlayer article={article} onClose={() => setShowAudioPlayer(false)} />
         </div>
       )}
 
-      {/* 1. 干净利落的专题标题区（左对齐，拒绝电脑式居中折行） */}
+      {/* 第 0 屏：大标题 + 满宽高清封面大片 */}
       <header className="zen-article-header">
         <div className="zen-meta-badges">
           <span className="kicker">{article.topic}</span>
-          {recommendation && (
-            <span className={`bucket-badge ${recommendation.bucket}`}>{recommendation.bucketLabel}</span>
-          )}
           <span>{formatShortArticleDate(article.date)}</span>
           <span>·</span>
-          <span>深读约 {article.readingTimeMinutes} 分钟</span>
+          <span>{photoCount} 张高清实景 + 视频</span>
           {article.isDemo && <span className="demo-ribbon">演示</span>}
         </div>
-
         <h1 className="zen-article-title">{article.title}</h1>
-        {article.subtitle && <p className="zen-article-subtitle">{article.subtitle}</p>}
       </header>
 
-      {/* 满宽高清杂志封面 */}
       <figure className="zen-cover-figure">
         <div className="zen-cover-frame">
           <EditorialImage
@@ -353,69 +347,225 @@ export const ArticlePage: React.FC = () => {
         )}
       </figure>
 
-      {/* 2. 【核心重点导读卡】—— 进文章 15 秒先抓 100% 重点！ */}
-      <section className="tldr-brief-card" aria-label="核心重点导读">
-        <div className="tldr-header">
-          <span className="tldr-badge">
-            <Sparkles size={15} />
-            30 秒先抓核心重点
-          </span>
-          <span className="epistemic-pill fact">{article.sources.length} 份核验信源</span>
-        </div>
+      {/* 🔥 第一眼强锚点：一句话最大字结论 + 3 个超清晰核心重点（绝不在下面重复！） */}
+      <section className="hero-focus-anchor" aria-label="第一眼看核心重点">
+        <span className="hero-focus-eyebrow">
+          <Sparkles size={13} />
+          先看这 1 句话就够了
+        </span>
 
-        <p className="tldr-one-liner">
+        <p className="hero-focus-headline">
           {renderHighlightedText(article.whatsappHook || article.summary)}
         </p>
 
-        <div className="tldr-bullets">
-          {sec.whatHappened.keyFacts.slice(0, 3).map((fact, idx) => (
-            <div key={idx} className="tldr-bullet-row">
-              <span className="tldr-bullet-num">{idx + 1}</span>
-              <div>{renderHighlightedText(fact)}</div>
+        <div className="focus-key-grid">
+          {sec.whatHappened.keyFacts.map((fact, idx) => (
+            <div key={idx} className="focus-key-item">
+              <span className="focus-key-tag">重点 {idx + 1}</span>
+              <div className="focus-key-text">{renderHighlightedText(fact)}</div>
             </div>
           ))}
         </div>
       </section>
 
-      {/* 极简两段式阅读模式切换 */}
-      <div className="mode-switch-bar" role="tablist" aria-label="切换阅读深度">
+      {/* 模式切换：默认「重点图文（少字多图）」vs「展开全部原文」 */}
+      <div className="mode-switch-bar" role="tablist" aria-label="切换阅读详略">
         <button
           type="button"
           role="tab"
-          aria-selected={readMode === 'skim'}
-          className={`mode-switch-tab ${readMode === 'skim' ? 'active' : ''}`}
-          onClick={() => setReadMode('skim')}
+          aria-selected={viewMode === 'focus'}
+          className={`mode-switch-tab ${viewMode === 'focus' ? 'active' : ''}`}
+          onClick={() => setViewMode('focus')}
         >
           <Zap size={15} />
-          <span>2 分钟极速看重点</span>
+          <span>重点图文模式</span>
         </button>
         <button
           type="button"
           role="tab"
-          aria-selected={readMode === 'full'}
-          className={`mode-switch-tab ${readMode === 'full' ? 'active' : ''}`}
-          onClick={() => setReadMode('full')}
+          aria-selected={viewMode === 'deep'}
+          className={`mode-switch-tab ${viewMode === 'deep' ? 'active' : ''}`}
+          onClick={() => setViewMode('deep')}
         >
           <BookOpen size={15} />
-          <span>完整图文深读</span>
+          <span>展开全部原文</span>
         </button>
       </div>
 
-      {/* ========================= 模式 A：2 分钟极速看重点 ========================= */}
-      {readMode === 'skim' ? (
-        <div className="skim-mode-container">
-          {resolvedVisuals[0] && <EditorialVisualBlock visual={resolvedVisuals[0]} article={article} />}
+      {/* 第 1 屏：立刻呈现「实拍视频卡片」+「双图实景画廊」（绝不让读者先撞纯文字墙！） */}
+      <div id="section-video">
+        <ArticleVideoSection article={article} />
+        {visualsAt('after_facts').map((v, i) => (
+          <EditorialVisualBlock key={`af-${i}`} visual={v} article={article} />
+        ))}
+      </div>
 
-          <section className="skim-card">
-            <div className="zen-chapter-head" style={{ marginBottom: '10px' }}>
-              <span className="kicker">核心争议 · 两派怎么看</span>
-              <span className="epistemic-pill analysis">观点交锋</span>
+      <div className={`zen-article-body font-${fontSize}`}>
+        {/* 第 2 屏：01 来龙去脉（彻底改成横向卡片滑块 + 唯一转折大字结论，不再糊满文字！） */}
+        <section id="section-timeline" className="zen-chapter">
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">01</span>
+              <span>事情怎么演变到今天？</span>
+            </h2>
+            <span className="swipe-hint-pill">左滑看 {sec.timeline.length} 步 →</span>
+          </div>
+
+          {turningPoint && (
+            <div className="chapter-anchor-statement">
+              关键转折（{turningPoint.date}）：{turningPoint.title}
             </div>
-            <div className="chapter-takeaway-strip">
-              {renderHighlightedText(sec.perspectives.controversySummary)}
+          )}
+
+          {/* 横向滑卡时间轴：只占 1/3 屏高度，清清爽爽！ */}
+          <div className="timeline-swipe-row" role="region" aria-label="关键时间节点">
+            {sec.timeline.map((node, idx) => {
+              const isTurn = node.significance === 'turning_point';
+              const shortDesc = extractFirstSentence(node.description, 56);
+              return (
+                <div key={idx} className={`timeline-swipe-card ${isTurn ? 'is-turning' : ''}`}>
+                  <div className="timeline-year-badge">
+                    <span>{node.date}</span>
+                    {node.significance && (
+                      <span className={`bucket-badge ${isTurn ? 'core' : ''}`}>
+                        {SIGNIFICANCE_LABELS[node.significance] || node.significance}
+                      </span>
+                    )}
+                  </div>
+                  <h3 className="timeline-card-title">{node.title}</h3>
+                  <p className="timeline-card-desc">
+                    {renderHighlightedText(viewMode === 'deep' ? node.description : shortDesc.head)}
+                  </p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* 完整事件背景默认优雅收起，想细读再点开 */}
+          {!isExpanded('facts-lead') ? (
+            <button type="button" className="detail-toggle-btn" onClick={() => toggleBlock('facts-lead')}>
+              <span>查看完整事件背景与细节原文</span>
+              <ChevronDown size={16} />
+            </button>
+          ) : (
+            <div className="detail-expanded-box">
+              {splitMobileParagraphs(sec.whatHappened.lead).map((p, idx) => (
+                <p key={idx} style={{ margin: idx === 0 ? '0 0 0.75em' : 0 }}>
+                  {renderHighlightedText(p)}
+                </p>
+              ))}
+              {viewMode === 'focus' && (
+                <button
+                  type="button"
+                  className="btn btn-ghost btn-sm"
+                  style={{ paddingLeft: 0, marginTop: '6px', color: 'var(--accent-primary)' }}
+                  onClick={() => toggleBlock('facts-lead')}
+                >
+                  <ChevronUp size={14} /> 收起背景原文
+                </button>
+              )}
             </div>
-            <div className="vs-arena-grid">
-              {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => (
+          )}
+
+          {visualsAt('after_timeline').map((v, i) => (
+            <EditorialVisualBlock key={`at-${i}`} visual={v} article={article} />
+          ))}
+        </section>
+
+        {/* 第 3 屏：02 为什么会这样？（大字标题抓重点 + 展开细节 + 一图看懂 + 实景图） */}
+        <section id="section-causes" className="zen-chapter">
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">02</span>
+              <span>背后的真正推手</span>
+            </h2>
+            <span className="epistemic-pill analysis">{sec.deepCauses.length} 个核心原因</span>
+          </div>
+
+          <div className="causes-stack">
+            {sec.deepCauses.map((cause, idx) => {
+              const key = `cause-${idx}`;
+              const short = extractFirstSentence(cause.explanation, 58);
+              const open = isExpanded(key);
+              return (
+                <div key={idx} className="cause-block">
+                  <div className="cause-head">
+                    <h4>
+                      <span style={{ color: 'var(--accent-primary)', marginRight: '6px' }}>0{idx + 1}</span>
+                      {cause.factor}
+                    </h4>
+                    {cause.stakeholder && <span className="bucket-badge">{cause.stakeholder}</span>}
+                  </div>
+                  <p style={{ margin: 0, fontSize: '0.92em', lineHeight: 1.66, color: 'var(--ink-secondary)' }}>
+                    {renderHighlightedText(open ? cause.explanation : short.head)}
+                  </p>
+                  {short.hasMore && viewMode === 'focus' && (
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ paddingLeft: 0, marginTop: '4px', fontSize: '0.8rem', color: 'var(--accent-primary)' }}
+                      onClick={() => toggleBlock(key)}
+                    >
+                      {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      {open ? '收起' : '展开深层逻辑'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          {visualsAt('after_causes').map((v, i) => (
+            <EditorialVisualBlock key={`ac-${i}`} visual={v} article={article} />
+          ))}
+        </section>
+
+        {/* 中场超大金句卡（一眼定格最有冲突感的观点！） */}
+        {featuredQuote && (
+          <aside className="editorial-interlude" aria-label="核心金句">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+              <span className="kicker">一句点破</span>
+              <button
+                type="button"
+                className="btn btn-subtle btn-sm"
+                onClick={() =>
+                  setQuoteCardTarget({
+                    text: featuredQuote.text,
+                    source: `${featuredQuote.stance} · ${featuredQuote.holder}`
+                  })
+                }
+              >
+                <Sparkles size={13} />
+                做成分享图
+              </button>
+            </div>
+            <blockquote className="editorial-interlude-quote">{featuredQuote.text}</blockquote>
+            <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+              —— {featuredQuote.stance} · {featuredQuote.holder}
+            </div>
+          </aside>
+        )}
+
+        {/* 第 4 屏：03 两派怎么吵？（大字争议结论 + VS 金句擂台 + 双图实景） */}
+        <section id="section-perspectives" className="zen-chapter" style={{ borderTop: 'none', paddingTop: '6px' }}>
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">03</span>
+              <span>两派在争什么？</span>
+            </h2>
+            <span className="epistemic-pill analysis">正反交锋</span>
+          </div>
+
+          <div className="chapter-anchor-statement">
+            {renderHighlightedText(sec.perspectives.controversySummary)}
+          </div>
+
+          <div className="vs-arena-grid">
+            {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => {
+              const key = `vp-${idx}`;
+              const open = isExpanded(key);
+              const shortArg = extractFirstSentence(vp.argument, 58);
+              return (
                 <React.Fragment key={idx}>
                   {idx === 1 && (
                     <div className="vs-badge-col">
@@ -423,376 +573,142 @@ export const ArticlePage: React.FC = () => {
                     </div>
                   )}
                   <div className={`arena-side ${idx === 0 ? 'side-a' : 'side-b'}`}>
-                    <div className="kicker">{vp.stance}</div>
-                    {vp.quote && <blockquote className="editorial-quote">{vp.quote}</blockquote>}
-                    <p style={{ margin: 0, fontSize: '0.92rem', color: 'var(--ink-secondary)' }}>
-                      {renderHighlightedText(vp.argument)}
-                    </p>
-                  </div>
-                </React.Fragment>
-              ))}
-            </div>
-          </section>
-
-          <section className="skim-card">
-            <div className="zen-chapter-head" style={{ marginBottom: '10px' }}>
-              <span className="kicker">这件事与你何干</span>
-              <span className="epistemic-pill prediction">行动参考</span>
-            </div>
-            <div className="impact-you-card" style={{ marginTop: 0, marginBottom: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontWeight: 700, color: 'var(--accent-primary)', marginBottom: '6px', fontSize: '0.9rem' }}>
-                <UserCheck size={16} />
-                对普通人的直接影响
-              </div>
-              <p style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.75 }}>
-                {renderHighlightedText(sec.impacts.individuals)}
-              </p>
-            </div>
-            {sec.futureOutlook.scenarios[0] && (
-              <div className="scenario-card" style={{ marginBottom: 0 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', marginBottom: '6px' }}>
-                  <strong style={{ fontSize: '0.96rem' }}>{sec.futureOutlook.scenarios[0].scenario}</strong>
-                  <span className="epistemic-pill prediction">
-                    {sec.futureOutlook.scenarios[0].timeframe} · 可能性{sec.futureOutlook.scenarios[0].likelihood}
-                  </span>
-                </div>
-                <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.68, color: 'var(--ink-secondary)' }}>
-                  {renderHighlightedText(sec.futureOutlook.scenarios[0].description)}
-                </p>
-              </div>
-            )}
-          </section>
-
-          <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
-            <button type="button" className="btn btn-primary" style={{ flex: 1 }} onClick={() => setReadMode('full')}>
-              <BookOpen size={15} />
-              展开完整九章图文深读
-            </button>
-          </div>
-        </div>
-      ) : (
-        /* ========================= 模式 B：手机「简悦」完整图文深读 ========================= */
-        <div className={`zen-article-body font-${fontSize}`}>
-          {/* 01 到底发生了什么 */}
-          <section id="section-facts" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">01</span>
-                <span>到底发生了什么</span>
-              </h2>
-              <span className="epistemic-pill fact">已证实事实</span>
-            </div>
-
-            <div className="chapter-takeaway-strip">
-              <strong>一句话脉络：</strong>
-              {renderHighlightedText(article.summary)}
-            </div>
-
-            {splitMobileParagraphs(sec.whatHappened.lead).map((para, idx) => (
-              <p key={idx}>{renderHighlightedText(para)}</p>
-            ))}
-
-            <div className="facts-card-grid">
-              {sec.whatHappened.keyFacts.map((fact, idx) => (
-                <div key={idx} className="fact-numbered-card">
-                  <span className="fact-big-num">0{idx + 1}</span>
-                  <div style={{ fontSize: '0.94em', lineHeight: 1.72 }}>
-                    {renderHighlightedText(fact)}
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {visualsAt('after_facts').map((v, i) => (
-              <EditorialVisualBlock key={`af-${i}`} visual={v} article={article} />
-            ))}
-          </section>
-
-          {/* 02 完整来龙去脉 */}
-          <section id="section-timeline" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">02</span>
-                <span>完整来龙去脉</span>
-              </h2>
-              <span className="epistemic-pill fact">关键转折</span>
-            </div>
-
-            <div className="editorial-timeline">
-              {sec.timeline.map((node, idx) => {
-                const ep = node.epistemic ? EPISTEMIC_META[node.epistemic] : null;
-                return (
-                  <div key={idx} className={`timeline-node ${node.significance || ''}`}>
-                    <span className="timeline-dot" aria-hidden="true" />
-                    <div className="timeline-date">
-                      <span>{node.date}</span>
-                      {node.significance && (
-                        <span className={`bucket-badge ${node.significance === 'turning_point' ? 'adjacent' : ''}`}>
-                          {SIGNIFICANCE_LABELS[node.significance] || node.significance}
-                        </span>
-                      )}
-                      {ep && <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>}
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
+                      <span className="kicker">{vp.stance}</span>
+                      <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>{vp.holder}</span>
                     </div>
-                    <h3 className="timeline-title">{node.title}</h3>
-                    <p className="timeline-desc">{renderHighlightedText(node.description)}</p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {visualsAt('after_timeline').map((v, i) => (
-              <EditorialVisualBlock key={`at-${i}`} visual={v} article={article} />
-            ))}
-          </section>
-
-          {/* 03 深层原因 */}
-          <section id="section-causes" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">03</span>
-                <span>背后的深层推手</span>
-              </h2>
-              <span className="epistemic-pill analysis">分析观点</span>
-            </div>
-
-            <div className="causes-stack">
-              {sec.deepCauses.map((cause, idx) => (
-                <div key={idx} className="cause-block">
-                  <div className="cause-head">
-                    <h4>
-                      <span style={{ color: 'var(--accent-primary)', marginRight: '6px' }}>0{idx + 1}</span>
-                      {cause.factor}
-                    </h4>
-                    {cause.stakeholder && <span className="bucket-badge">关键方：{cause.stakeholder}</span>}
-                  </div>
-                  {splitMobileParagraphs(cause.explanation).map((para, pIdx) => (
-                    <p key={pIdx} style={{ margin: pIdx === 0 ? '0 0 0.6em' : 0, fontSize: '0.94em', color: 'var(--ink-secondary)' }}>
-                      {renderHighlightedText(para)}
+                    {vp.quote && <blockquote className="editorial-quote">{vp.quote}</blockquote>}
+                    <p style={{ margin: 0, fontSize: '0.92em', color: 'var(--ink-secondary)' }}>
+                      {renderHighlightedText(open ? vp.argument : shortArg.head)}
                     </p>
-                  ))}
-                </div>
-              ))}
-            </div>
 
-            {visualsAt('after_causes').map((v, i) => (
-              <EditorialVisualBlock key={`ac-${i}`} visual={v} article={article} />
-            ))}
-          </section>
+                    <button
+                      type="button"
+                      className="btn btn-ghost btn-sm"
+                      style={{ alignSelf: 'flex-start', paddingLeft: 0, fontSize: '0.8rem', color: 'var(--accent-primary)' }}
+                      onClick={() => toggleBlock(key)}
+                    >
+                      {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                      {open ? '收起论据与证据' : '展开详细论据与证据'}
+                    </button>
 
-          {/* 中场呼吸金句 */}
-          {featuredQuote && (
-            <aside className="editorial-interlude" aria-label="核心金句">
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                <span className="kicker">一句点破</span>
-                <button
-                  type="button"
-                  className="btn btn-subtle btn-sm"
-                  onClick={() =>
-                    setQuoteCardTarget({
-                      text: featuredQuote.text,
-                      source: `${featuredQuote.stance} · ${featuredQuote.holder}`
-                    })
-                  }
-                >
-                  <Sparkles size={13} />
-                  做金句图
-                </button>
-              </div>
-              <blockquote className="editorial-interlude-quote">{featuredQuote.text}</blockquote>
-              <div style={{ fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                —— {featuredQuote.stance} · {featuredQuote.holder}
-              </div>
-            </aside>
-          )}
-
-          {/* 04 多方观点 */}
-          <section id="section-perspectives" className="zen-chapter" style={{ borderTop: 'none', paddingTop: '6px' }}>
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">04</span>
-                <span>正反交锋怎么看</span>
-              </h2>
-              <span className="epistemic-pill analysis">多方立场</span>
-            </div>
-
-            <div className="chapter-takeaway-strip">
-              <strong>争议核心：</strong>
-              {renderHighlightedText(sec.perspectives.controversySummary)}
-            </div>
-
-            <div className="vs-arena-grid">
-              {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => {
-                const isOpen = Boolean(expandedEvidence[idx]);
-                return (
-                  <React.Fragment key={idx}>
-                    {idx === 1 && (
-                      <div className="vs-badge-col">
-                        <span className="vs-circle">VS</span>
+                    {open && (
+                      <div
+                        style={{
+                          padding: '10px 12px',
+                          background: 'var(--bg-page)',
+                          borderRadius: 'var(--radius-sm)',
+                          fontSize: '0.84rem',
+                          lineHeight: 1.65,
+                          color: 'var(--ink-secondary)'
+                        }}
+                      >
+                        <strong>支撑证据：</strong>
+                        {renderHighlightedText(vp.evidence)}
                       </div>
                     )}
-                    <div className={`arena-side ${idx === 0 ? 'side-a' : 'side-b'}`}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span className="kicker">{vp.stance}</span>
-                        <span style={{ fontSize: '0.75rem', color: 'var(--ink-muted)' }}>{vp.holder}</span>
-                      </div>
-                      {vp.quote && <blockquote className="editorial-quote">{vp.quote}</blockquote>}
-                      <p style={{ margin: 0, fontSize: '0.94em' }}>{renderHighlightedText(vp.argument)}</p>
+                  </div>
+                </React.Fragment>
+              );
+            })}
+          </div>
 
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ alignSelf: 'flex-start', paddingLeft: 0, color: 'var(--accent-primary)' }}
-                        onClick={() => setExpandedEvidence((prev) => ({ ...prev, [idx]: !prev[idx] }))}
-                      >
-                        {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-                        {isOpen ? '收起支撑证据' : '查看支撑证据'}
-                      </button>
+          {visualsAt('after_perspectives').map((v, i) => (
+            <EditorialVisualBlock key={`ap-${i}`} visual={v} article={article} />
+          ))}
+        </section>
 
-                      {isOpen && (
-                        <div
-                          style={{
-                            padding: '10px 12px',
-                            background: 'var(--bg-page)',
-                            border: '1px solid var(--border-hairline)',
-                            borderRadius: 'var(--radius-sm)',
-                            fontSize: '0.84rem',
-                            lineHeight: 1.65,
-                            color: 'var(--ink-secondary)'
-                          }}
-                        >
-                          <strong>关键证据：</strong>
-                          {renderHighlightedText(vp.evidence)}
-                        </div>
-                      )}
-                    </div>
-                  </React.Fragment>
-                );
-              })}
+        {/* 第 5 屏：04 核心数据 + 与你何干 + 细节照 + 三联横滑画廊 */}
+        <section id="section-impacts" className="zen-chapter">
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">04</span>
+              <span>最关键的数据与「与你何干」</span>
+            </h2>
+          </div>
+
+          {/* 最先展示：直接关系到你的高亮行动卡！ */}
+          <div className="impact-you-card" style={{ marginTop: 0, marginBottom: '14px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.9rem', fontWeight: 800, color: 'var(--accent-primary)', marginBottom: '6px' }}>
+              <UserCheck size={16} />
+              对普通人的直接影响
             </div>
+            <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600, lineHeight: 1.72, color: 'var(--ink-primary)' }}>
+              {renderHighlightedText(sec.impacts.individuals)}
+            </p>
+          </div>
 
-            {visualsAt('after_perspectives').map((v, i) => (
-              <EditorialVisualBlock key={`ap-${i}`} visual={v} article={article} />
-            ))}
-          </section>
-
-          {/* 05 深度盘点与数据 */}
-          <section id="section-highlights" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">05</span>
-                <span>容易忽略的细节</span>
-              </h2>
-              <span className="epistemic-pill analysis">关键洞察</span>
+          {/* 醒目大号数字对比图 */}
+          {sec.deepHighlights.chart && (
+            <div className="article-chart-box">
+              <div className="kicker">核心数据直观对比</div>
+              <h4 style={{ margin: '4px 0 4px', fontSize: '1.05rem', fontWeight: 800 }}>
+                {sec.deepHighlights.chart.title}
+              </h4>
+              {sec.deepHighlights.chart.data.map((pt) => (
+                <div key={pt.label} className="chart-row">
+                  <div className="chart-row-head">
+                    <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{pt.label}</span>
+                    <strong style={{ fontSize: '1.06rem', color: 'var(--accent-primary)' }}>
+                      {pt.value}
+                      {pt.unit || ''}
+                    </strong>
+                  </div>
+                  <div className="chart-bar-bg">
+                    <div
+                      className="chart-bar-fg"
+                      style={{ width: `${Math.max(8, (Math.abs(pt.value) / maxChartVal) * 100)}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
+          )}
 
-            <div className="facts-card-grid" style={{ marginTop: 0 }}>
-              {sec.deepHighlights.items.map((item, idx) => (
+          {/* 关键反直觉细节（极简标题先行，细节可展开） */}
+          <div className="facts-card-grid">
+            {sec.deepHighlights.items.map((item, idx) => {
+              const key = `hl-${idx}`;
+              const short = extractFirstSentence(item.detail, 54);
+              const open = isExpanded(key);
+              return (
                 <div key={idx} className="fact-numbered-card">
                   <span className="fact-big-num">0{idx + 1}</span>
                   <div>
-                    <h4 style={{ margin: '0 0 5px', fontSize: '1rem', fontWeight: 700, lineHeight: 1.4 }}>
+                    <h4 style={{ margin: '0 0 4px', fontSize: '0.98rem', fontWeight: 800, lineHeight: 1.38 }}>
                       {item.title}
                     </h4>
-                    <p style={{ margin: 0, fontSize: '0.92em', color: 'var(--ink-secondary)' }}>
-                      {renderHighlightedText(item.detail)}
+                    <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.62, color: 'var(--ink-secondary)' }}>
+                      {renderHighlightedText(open ? item.detail : short.head)}
                     </p>
+                    {short.hasMore && viewMode === 'focus' && (
+                      <button
+                        type="button"
+                        className="btn btn-ghost btn-sm"
+                        style={{ paddingLeft: 0, marginTop: '2px', fontSize: '0.78rem', color: 'var(--accent-primary)' }}
+                        onClick={() => toggleBlock(key)}
+                      >
+                        {open ? '收起' : '展开详情 ›'}
+                      </button>
+                    )}
                   </div>
                 </div>
-              ))}
-            </div>
+              );
+            })}
+          </div>
 
-            {/* 清晰上下排布的数据对比条 */}
-            {sec.deepHighlights.chart ? (
-              <div className="article-chart-box">
-                <div className="kicker">核心数据对比</div>
-                <h4 style={{ margin: '4px 0 4px', fontSize: '1.04rem', fontWeight: 700 }}>
-                  {sec.deepHighlights.chart.title}
-                </h4>
-                {sec.deepHighlights.chart.subtitle && (
-                  <p style={{ margin: '0 0 8px', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-                    {sec.deepHighlights.chart.subtitle}
-                  </p>
-                )}
-                {sec.deepHighlights.chart.data.map((pt) => (
-                  <div key={pt.label} className="chart-row">
-                    <div className="chart-row-head">
-                      <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{pt.label}</span>
-                      <strong style={{ color: 'var(--accent-primary)' }}>
-                        {pt.value}
-                        {pt.unit || ''}
-                      </strong>
-                    </div>
-                    <div className="chart-bar-bg">
-                      <div
-                        className="chart-bar-fg"
-                        style={{ width: `${Math.max(6, (Math.abs(pt.value) / maxChartVal) * 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                ))}
-                {sec.deepHighlights.chart.sourceNote && (
-                  <p style={{ margin: '10px 0 0', fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
-                    {sec.deepHighlights.chart.sourceNote}
-                  </p>
-                )}
-              </div>
-            ) : (
-              <div className="article-chart-box">
-                <div className="kicker">本篇维度评估</div>
-                {autoProfileMetrics.map((pt) => (
-                  <div key={pt.label} className="chart-row">
-                    <div className="chart-row-head">
-                      <span style={{ fontWeight: 600 }}>{pt.label}</span>
-                      <strong style={{ color: 'var(--accent-primary)' }}>
-                        {pt.value}
-                        {pt.unit}
-                      </strong>
-                    </div>
-                    <div className="chart-bar-bg">
-                      <div className="chart-bar-fg" style={{ width: `${Math.min(100, pt.value)}%` }} />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
+          {visualsAt('after_highlights').map((v, i) => (
+            <EditorialVisualBlock key={`ah-${i}`} visual={v} article={article} />
+          ))}
 
-            {visualsAt('after_highlights').map((v, i) => (
-              <EditorialVisualBlock key={`ah-${i}`} visual={v} article={article} />
-            ))}
-          </section>
-
-          {/* 06 影响分析：与你何干 */}
-          <section id="section-impacts" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">06</span>
-                <span>这件事与你何干</span>
-              </h2>
-              <span className="epistemic-pill analysis">三层影响</span>
-            </div>
-
-            {/* 把最关心的「对普通人」直接放最前面！ */}
-            <div className="impact-you-card" style={{ marginTop: 0, marginBottom: '12px' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '6px',
-                  fontSize: '0.92rem',
-                  fontWeight: 800,
-                  color: 'var(--accent-primary)',
-                  marginBottom: '6px'
-                }}
-              >
-                <UserCheck size={16} />
-                对普通人的直接影响
-              </div>
-              <p style={{ margin: 0, fontSize: '0.96em', lineHeight: 1.8, color: 'var(--ink-primary)' }}>
-                {renderHighlightedText(sec.impacts.individuals)}
-              </p>
-            </div>
-
-            <div className="impacts-grid-stack">
+          {/* 行业与社会宏观影响默认折叠，保持重点聚焦 */}
+          {!isExpanded('macro-impacts') ? (
+            <button type="button" className="detail-toggle-btn" onClick={() => toggleBlock('macro-impacts')}>
+              <span>展开「对行业与社会的影响」完整分析</span>
+              <ChevronDown size={16} />
+            </button>
+          ) : (
+            <div className="impacts-grid-stack" style={{ marginTop: '10px' }}>
               <div className="impact-pane">
                 <h4>
                   <Building2 size={15} />
@@ -808,274 +724,219 @@ export const ArticlePage: React.FC = () => {
                 <p>{renderHighlightedText(sec.impacts.society)}</p>
               </div>
             </div>
+          )}
 
-            {visualsAt('after_impacts').map((v, i) => (
-              <EditorialVisualBlock key={`ai-${i}`} visual={v} article={article} />
-            ))}
-          </section>
+          {visualsAt('after_impacts').map((v, i) => (
+            <EditorialVisualBlock key={`ai-${i}`} visual={v} article={article} />
+          ))}
+        </section>
 
-          {/* 07 未来展望 */}
-          <section id="section-outlook" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">07</span>
-                <span>未来可能怎么走</span>
-              </h2>
-              <span className="epistemic-pill prediction">预测展望</span>
-            </div>
+        {/* 第 6 屏：05 未来走向 & 核验信源 & 下一篇 */}
+        <section id="section-outlook" className="zen-chapter">
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">05</span>
+              <span>接下来最可能怎么走？</span>
+            </h2>
+            <span className="epistemic-pill prediction">趋势展望</span>
+          </div>
 
-            {sec.futureOutlook.scenarios.map((sc, idx) => {
-              const pct = LIKELIHOOD_PERCENT[sc.likelihood] ?? 45;
-              return (
-                <div key={idx} className="scenario-card">
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 700 }}>{sc.scenario}</h4>
-                    <span className="epistemic-pill prediction">
-                      {sc.timeframe} · 可能性{sc.likelihood}
-                    </span>
+          {sec.futureOutlook.scenarios.map((sc, idx) => {
+            const pct = LIKELIHOOD_PERCENT[sc.likelihood] ?? 45;
+            const shortDesc = extractFirstSentence(sc.description, 60);
+            return (
+              <div key={idx} className="scenario-card">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                  <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>{sc.scenario}</h4>
+                  <span className="epistemic-pill prediction">
+                    {sc.timeframe} · 可能性{sc.likelihood}
+                  </span>
+                </div>
+                <div className="prob-meter-wrap" aria-label={`发生可能性：${sc.likelihood}`}>
+                  <div className="prob-meter-track">
+                    <div className="prob-meter-fill" style={{ width: `${pct}%` }} />
                   </div>
-                  <div className="prob-meter-wrap" aria-label={`发生可能性：${sc.likelihood}`}>
-                    <div className="prob-meter-track">
-                      <div className="prob-meter-fill" style={{ width: `${pct}%` }} />
+                </div>
+                <p style={{ margin: 0, fontSize: '0.92em', lineHeight: 1.65, color: 'var(--ink-secondary)' }}>
+                  {renderHighlightedText(viewMode === 'deep' ? sc.description : shortDesc.head)}
+                </p>
+              </div>
+            );
+          })}
+
+          {sec.evidenceBoundaryNote && (
+            <div className="boundary-callout">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, marginBottom: '4px', color: 'var(--ink-primary)' }}>
+                <Info size={14} />
+                资料边界客观提示
+              </div>
+              {sec.evidenceBoundaryNote}
+            </div>
+          )}
+
+          {/* 可点击一手信源折叠收纳（既保严谨可核查，又不拖长版面） */}
+          <div style={{ marginTop: '14px' }}>
+            <button type="button" className="detail-toggle-btn" onClick={() => toggleBlock('sources')}>
+              <span>查看 {article.sources.length} 份可点击原始核验信源</span>
+              {isExpanded('sources') ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+            </button>
+            {isExpanded('sources') && (
+              <ul className="sources-list" style={{ marginTop: '10px' }}>
+                {article.sources.map((src, idx) => (
+                  <li key={idx} className="source-item">
+                    <a href={src.url} target="_blank" rel="noreferrer" className="source-link">
+                      {src.title}
+                      <ArrowUpRight size={14} style={{ display: 'inline', marginLeft: '4px' }} />
+                    </a>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                      <span>
+                        {src.publisher} · {SOURCE_TYPE_LABELS[src.type] || src.type}
+                      </span>
+                      <span className="bucket-badge">可靠度 {src.reliabilityScore} 分</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
+
+        {/* 文末反馈 + 探索 + 本期翻页 */}
+        <section className="zen-chapter">
+          <div className="panel-block" style={{ marginBottom: 0, boxShadow: 'var(--card-shadow)' }}>
+            <div className="kicker" style={{ marginBottom: '4px' }}>
+              这篇看得过瘾吗？
+            </div>
+            <p className="panel-desc" style={{ marginBottom: '10px' }}>
+              点一下即可训练你的私人推荐算法，明天按你喜欢的方向继续挖好内容。
+            </p>
+            <FeedbackActions
+              articleId={article.id}
+              topic={article.topic}
+              initialState={userState}
+              recommendation={recommendation}
+              compact
+              onStateChange={(next) =>
+                setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...next } } : prev))
+              }
+            />
+            <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '0.5px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <button type="button" className="btn btn-subtle btn-sm" onClick={() => setShowExplore((v) => !v)}>
+                <Compass size={14} />
+                {showExplore ? '收起延伸阅读' : '探索相关跨界专题'}
+              </button>
+            </div>
+            {showExplore && (
+              <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {related.relatedArticles.map((ra) => (
+                  <Link
+                    key={ra.id}
+                    to={`/article/${ra.id}`}
+                    style={{
+                      padding: '10px 12px',
+                      borderRadius: 'var(--radius-sm)',
+                      background: 'var(--bg-page)',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      alignItems: 'center',
+                      gap: '8px'
+                    }}
+                  >
+                    <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
+                      【{ra.topic}】{ra.title}
+                    </span>
+                    <ArrowUpRight size={15} style={{ flexShrink: 0 }} />
+                  </Link>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* 杂志无缝翻页条 */}
+          {issueNavigation && issueNavigation.totalInIssue > 0 && (
+            <nav className="issue-pager-spread" aria-label="本期杂志翻页导航">
+              <div className="issue-pager-top">
+                <span className="kicker">今日阅读进度</span>
+                {issueNavigation.currentIndex > 0 && (
+                  <div className="issue-step-dots">
+                    <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-primary)', marginRight: '4px' }}>
+                      {issueNavigation.currentIndex} / {issueNavigation.totalInIssue}
+                    </span>
+                    {Array.from({ length: issueNavigation.totalInIssue }).map((_, i) => (
+                      <span
+                        key={i}
+                        className={`issue-step-dot ${i + 1 <= issueNavigation.currentIndex ? 'filled' : ''}`}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {issueNavigation.next ? (
+                <Link to={`/article/${issueNavigation.next.id}`} className="issue-next-card">
+                  <div className="editorial-photo-frame issue-next-thumb">
+                    <EditorialImage
+                      src={issueNavigation.next.coverImage}
+                      alt={issueNavigation.next.title}
+                      topic={issueNavigation.next.topic}
+                      loading="lazy"
+                    />
+                  </div>
+                  <div className="issue-next-copy">
+                    <span className="kicker">下一篇 · {issueNavigation.next.topic}</span>
+                    <h4>{issueNavigation.next.title}</h4>
+                    <p>{issueNavigation.next.summary}</p>
+                    <div className="issue-next-cta">
+                      <span>继续看下一篇</span>
+                      <ArrowRight size={15} />
                     </div>
                   </div>
-                  <p style={{ margin: '0 0 8px', fontSize: '0.93em', color: 'var(--ink-secondary)' }}>
-                    {renderHighlightedText(sc.description)}
-                  </p>
-                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                    <strong>关键变数：</strong>
-                    {sc.uncertainties}
-                  </p>
-                </div>
-              );
-            })}
-
-            {sec.futureOutlook.keyUncertainties.length > 0 && (
-              <div className="cause-block">
-                <div className="kicker" style={{ marginBottom: '6px' }}>
-                  仍需继续观察的变数
-                </div>
-                <ul style={{ margin: 0, paddingLeft: '18px', fontSize: '0.9em', color: 'var(--ink-secondary)' }}>
-                  {sec.futureOutlook.keyUncertainties.map((u, idx) => (
-                    <li key={idx} style={{ marginBottom: '5px' }}>
-                      {u}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {sec.evidenceBoundaryNote && (
-              <div className="boundary-callout">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, marginBottom: '4px', color: 'var(--ink-primary)' }}>
-                  <Info size={14} />
-                  信息边界说明
-                </div>
-                {sec.evidenceBoundaryNote}
-              </div>
-            )}
-
-            {visualsAt('after_outlook').map((v, i) => (
-              <EditorialVisualBlock key={`ao-${i}`} visual={v} article={article} />
-            ))}
-          </section>
-
-          {/* 08 信息来源 */}
-          <section id="section-sources" className="zen-chapter">
-            <div className="zen-chapter-head">
-              <h2 className="zen-chapter-title">
-                <span className="zen-chapter-num">08</span>
-                <span>可查证信息来源</span>
-              </h2>
-              <span className="epistemic-pill fact">{article.sources.length} 份一手信源</span>
-            </div>
-
-            <ul className="sources-list">
-              {article.sources.map((src, idx) => (
-                <li key={idx} className="source-item">
-                  <a href={src.url} target="_blank" rel="noreferrer" className="source-link">
-                    {src.title}
-                    <ArrowUpRight size={14} style={{ display: 'inline', marginLeft: '4px' }} />
-                  </a>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                    <span>
-                      {src.publisher} · {SOURCE_TYPE_LABELS[src.type] || src.type}
-                    </span>
-                    <span className="bucket-badge">可靠度 {src.reliabilityScore} 分</span>
+                </Link>
+              ) : (
+                <div>
+                  <div className="kicker">今日阅读完成</div>
+                  <h4 style={{ margin: '6px 0', fontSize: '1.1rem', fontWeight: 700 }}>
+                    今天 5 篇都看完了，可以安心收起手机了
+                  </h4>
+                  <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
+                    <Link to="/archive" className="btn btn-primary btn-sm">
+                      看往期日报
+                    </Link>
+                    <Link to="/interests" className="btn btn-subtle btn-sm">
+                      本周阅读复盘
+                    </Link>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          {/* 文末反馈 + 探索相关主题 + 杂志无缝翻页条 */}
-          <section className="zen-chapter">
-            <div className="panel-block" style={{ marginBottom: 0 }}>
-              <div className="kicker" style={{ marginBottom: '4px' }}>
-                这篇对你有帮助吗？
-              </div>
-              <p className="panel-desc" style={{ marginBottom: '10px' }}>
-                点一下即可训练你的私人推荐引擎，明天会按你的偏好自动调整选题。
-              </p>
-
-              <FeedbackActions
-                articleId={article.id}
-                topic={article.topic}
-                initialState={userState}
-                recommendation={recommendation}
-                onStateChange={(next) =>
-                  setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...next } } : prev))
-                }
-              />
-
-              <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  className="btn btn-subtle btn-sm"
-                  onClick={() => setShowExplore((v) => !v)}
-                >
-                  <Compass size={14} />
-                  {showExplore ? '收起相关延伸' : '探索相关跨界主题'}
-                </button>
-                <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-                  {article.tags.slice(0, 3).join(' · ')}
-                </span>
-              </div>
-
-              {showExplore && (
-                <div style={{ marginTop: '12px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
-                  {related.relatedTopics.map((rt) => (
-                    <Link
-                      key={rt.topic}
-                      to={`/?topic=${encodeURIComponent(rt.topic)}`}
-                      style={{
-                        padding: '10px 12px',
-                        border: '1px solid var(--border-hairline)',
-                        borderRadius: 'var(--radius-sm)',
-                        background: 'var(--bg-page)'
-                      }}
-                    >
-                      <div className="kicker">{rt.topic}</div>
-                      <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                        {rt.relation}
-                      </p>
-                    </Link>
-                  ))}
-                  {related.relatedArticles.map((ra) => (
-                    <Link
-                      key={ra.id}
-                      to={`/article/${ra.id}`}
-                      style={{
-                        padding: '10px 12px',
-                        border: '1px solid var(--border-hairline)',
-                        borderRadius: 'var(--radius-sm)',
-                        background: 'var(--bg-page)',
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        gap: '8px'
-                      }}
-                    >
-                      <span style={{ fontSize: '0.9rem', fontWeight: 600 }}>
-                        【{ra.topic}】{ra.title}
-                      </span>
-                      <ArrowUpRight size={15} style={{ flexShrink: 0 }} />
-                    </Link>
-                  ))}
                 </div>
               )}
-            </div>
 
-            {/* 本期杂志无缝翻页条 */}
-            {issueNavigation && issueNavigation.totalInIssue > 0 && (
-              <nav className="issue-pager-spread" aria-label="本期杂志翻页导航">
-                <div className="issue-pager-top">
-                  <span className="kicker">今日阅读进度</span>
-                  {issueNavigation.currentIndex > 0 && (
-                    <div className="issue-step-dots">
-                      <span style={{ fontSize: '0.78rem', fontWeight: 700, color: 'var(--accent-primary)', marginRight: '4px' }}>
-                        {issueNavigation.currentIndex} / {issueNavigation.totalInIssue}
-                      </span>
-                      {Array.from({ length: issueNavigation.totalInIssue }).map((_, i) => (
-                        <span
-                          key={i}
-                          className={`issue-step-dot ${i + 1 <= issueNavigation.currentIndex ? 'filled' : ''}`}
-                        />
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                {issueNavigation.next ? (
-                  <Link to={`/article/${issueNavigation.next.id}`} className="issue-next-card">
-                    <div className="editorial-photo-frame issue-next-thumb">
-                      <EditorialImage
-                        src={issueNavigation.next.coverImage}
-                        alt={issueNavigation.next.title}
-                        topic={issueNavigation.next.topic}
-                        loading="lazy"
-                      />
-                    </div>
-                    <div className="issue-next-copy">
-                      <span className="kicker">
-                        下一篇 · {issueNavigation.next.topic}
-                      </span>
-                      <h4>{issueNavigation.next.title}</h4>
-                      <p>{issueNavigation.next.summary}</p>
-                      <div className="issue-next-cta">
-                        <span>继续读下一篇（约 {issueNavigation.next.readingTimeMinutes} 分钟）</span>
-                        <ArrowRight size={15} />
-                      </div>
-                    </div>
+              {issueNavigation.prev && (
+                <div className="issue-prev-bar">
+                  <Link to={`/article/${issueNavigation.prev.id}`} className="issue-prev-link">
+                    <ArrowLeft size={14} />
+                    <span>上一篇：{issueNavigation.prev.title}</span>
                   </Link>
-                ) : (
-                  <div>
-                    <div className="kicker">今日阅读完成</div>
-                    <h4 style={{ margin: '6px 0', fontSize: '1.12rem', fontWeight: 700 }}>
-                      今日精选已全部翻完，可以安心收起手机了
-                    </h4>
-                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', marginTop: '10px' }}>
-                      <Link to="/archive" className="btn btn-primary btn-sm">
-                        看往期日报
-                      </Link>
-                      <Link to="/interests" className="btn btn-subtle btn-sm">
-                        查看本周复盘
-                      </Link>
-                    </div>
-                  </div>
-                )}
+                </div>
+              )}
+            </nav>
+          )}
+        </section>
+      </div>
 
-                {issueNavigation.prev && (
-                  <div className="issue-prev-bar">
-                    <Link to={`/article/${issueNavigation.prev.id}`} className="issue-prev-link">
-                      <ArrowLeft size={14} />
-                      <span>上一篇：{issueNavigation.prev.title}</span>
-                    </Link>
-                  </div>
-                )}
-              </nav>
-            )}
-          </section>
-        </div>
-      )}
-
-      {/* 固定底部单手操作栏（永远触手可及，不遮挡、不溢出） */}
+      {/* 固定底部单手操作栏 */}
       <div className="reader-bottom-bar" role="toolbar" aria-label="单手阅读操作栏">
         <div className="reader-bottom-inner">
           <div className="reader-bar-group">
-            {readMode === 'full' && (
-              <button type="button" className="reader-bar-btn" onClick={() => setShowTocDrawer(true)}>
-                <List size={15} />
-                <span>目录 {readProgress}%</span>
-              </button>
-            )}
+            <button type="button" className="reader-bar-btn" onClick={() => setShowTocDrawer(true)}>
+              <List size={15} />
+              <span>目录 {readProgress}%</span>
+            </button>
             <button
               type="button"
-              className={`reader-bar-btn ${readMode === 'skim' ? 'active' : ''}`}
-              onClick={() => setReadMode((m) => (m === 'full' ? 'skim' : 'full'))}
+              className={`reader-bar-btn ${viewMode === 'deep' ? 'active' : ''}`}
+              onClick={() => setViewMode((m) => (m === 'focus' ? 'deep' : 'focus'))}
             >
-              <Zap size={14} />
-              <span>{readMode === 'skim' ? '完整读' : '速览'}</span>
+              <BookOpen size={14} />
+              <span>{viewMode === 'deep' ? '收起细节' : '全展开'}</span>
             </button>
           </div>
 
@@ -1119,7 +980,7 @@ export const ArticlePage: React.FC = () => {
         </div>
       </div>
 
-      {/* 手机底部滑出抽屉 1：章节目录快跳 */}
+      {/* 抽屉 1：目录快跳 */}
       {showTocDrawer && (
         <div
           className="mag-modal-backdrop"
@@ -1147,7 +1008,7 @@ export const ArticlePage: React.FC = () => {
                   style={{
                     padding: '11px 14px',
                     borderRadius: 'var(--radius-sm)',
-                    border: '1px solid var(--border-hairline)',
+                    border: '0.5px solid var(--border-hairline)',
                     background: 'var(--bg-page)',
                     fontSize: '0.92rem',
                     fontWeight: 600
@@ -1161,7 +1022,7 @@ export const ArticlePage: React.FC = () => {
         </div>
       )}
 
-      {/* 手机底部滑出抽屉 2：Aa 简悦排版与六色换肤设置 */}
+      {/* 抽屉 2：Aa 字体与六色换肤 */}
       {showReaderSettings && (
         <div
           className="mag-modal-backdrop"
@@ -1187,9 +1048,9 @@ export const ArticlePage: React.FC = () => {
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '8px' }}>
                   {[
-                    { id: 'sm' as const, label: '紧凑 15.5' },
-                    { id: 'md' as const, label: '标准 17' },
-                    { id: 'lg' as const, label: '大字 19' }
+                    { id: 'sm' as const, label: '紧凑 16' },
+                    { id: 'md' as const, label: '标准 17.5' },
+                    { id: 'lg' as const, label: '大字 19.5' }
                   ].map((opt) => (
                     <button
                       key={opt.id}
@@ -1205,7 +1066,7 @@ export const ArticlePage: React.FC = () => {
 
               <div>
                 <div style={{ fontSize: '0.82rem', fontWeight: 700, color: 'var(--ink-muted)', marginBottom: '8px' }}>
-                  纸面配色（白天 / 夜间护眼）
+                  纸面配色（白天 / OLED 夜间）
                 </div>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }}>
                   {themes.map((t) => {
@@ -1221,11 +1082,11 @@ export const ArticlePage: React.FC = () => {
                         <span
                           className="quick-theme-dot"
                           style={{
-                            backgroundColor: t.palette[0]?.hex || '#f5f0e6',
+                            backgroundColor: t.palette[0]?.hex || '#f7f4ee',
                             borderColor: t.palette[1]?.hex || '#164037'
                           }}
                         >
-                          {active && <Check size={10} color={t.id === 'dark-gilded' ? '#dfb972' : '#164037'} />}
+                          {active && <Check size={10} color={t.id === 'dark-gilded' ? '#e2be78' : '#164037'} />}
                         </span>
                         <span>{t.name}</span>
                       </button>
@@ -1238,7 +1099,7 @@ export const ArticlePage: React.FC = () => {
         </div>
       )}
 
-      {/* 手机底部滑出抽屉 3：分享与生成杂志金句卡片 */}
+      {/* 抽屉 3：分享 */}
       {showShareSheet && (
         <div
           className="mag-modal-backdrop"
@@ -1252,7 +1113,7 @@ export const ArticlePage: React.FC = () => {
           <div className="mag-modal-sheet">
             <div className="sheet-handle" />
             <div className="mag-modal-header">
-              <strong style={{ fontSize: '0.96rem' }}>分享这篇深度专题</strong>
+              <strong style={{ fontSize: '0.96rem' }}>分享这篇专题</strong>
               <button type="button" className="icon-circle-btn" onClick={() => setShowShareSheet(false)} aria-label="关闭分享">
                 <X size={16} />
               </button>
@@ -1270,7 +1131,7 @@ export const ArticlePage: React.FC = () => {
                 }}
               >
                 <Sparkles size={16} />
-                生成高清杂志金句分享图
+                生成高清杂志金句图
               </button>
               <a
                 href={`https://wa.me/?text=${encodeURIComponent(`【${article.topic}】${article.title}\n${article.whatsappHook || article.summary}\n${window.location.href}`)}`}
@@ -1279,13 +1140,9 @@ export const ArticlePage: React.FC = () => {
                 className="btn btn-subtle"
               >
                 <Share2 size={16} />
-                直接转发到 WhatsApp
+                转发到 WhatsApp
               </a>
-              <button
-                type="button"
-                className="btn btn-subtle"
-                onClick={() => void handleCopyShareUrl()}
-              >
+              <button type="button" className="btn btn-subtle" onClick={() => void handleCopyShareUrl()}>
                 {copiedUrl ? <Check size={16} /> : <Copy size={16} />}
                 {copiedUrl ? '链接已复制' : '复制本篇永久链接'}
               </button>
@@ -1294,7 +1151,6 @@ export const ArticlePage: React.FC = () => {
         </div>
       )}
 
-      {/* 高清杂志金句分享卡片弹窗 */}
       <QuoteCardModal
         open={Boolean(quoteCardTarget)}
         onClose={() => setQuoteCardTarget(null)}

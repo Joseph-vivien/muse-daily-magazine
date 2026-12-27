@@ -1,4 +1,4 @@
-import type { Article, ArticleVisual } from './types.js';
+import type { Article, ArticleVideo, ArticleVisual } from './types.js';
 
 /**
  * 关键词感知的高密度杂志画报配图引擎（前后端 + 构建脚本共用）
@@ -475,27 +475,30 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
   };
 
   const occupied = new Set(provided.map((v) => v.placement));
+  const hasPhotoAt = (p: ArticleVisual['placement']) =>
+    provided.some((v) => v.placement === p && v.kind === 'photo');
 
-  // 插槽 1（第 02 章「到底发生了什么」后）：双图实景对照画廊
-  if (!occupied.has('after_facts')) {
+  // 插槽 1（第 01 章「到底发生了什么」后）：强制保证必有一组双图实景画廊！
+  // 即使文章原数据在 after_facts 放了 diagram，也额外前置补齐实景照片，杜绝前两屏无图
+  if (!hasPhotoAt('after_facts')) {
     const a = nextPhoto();
     const b = nextPhoto();
-    provided.push({
+    provided.unshift({
       placement: 'after_facts',
       kind: 'photo',
       layout: 'dual',
-      title: `现场图景：一眼看懂「${article.subtopics[0] || article.topic}」的现实画面`,
+      title: `现场实景：一眼看懂「${article.subtopics[0] || article.topic}」`,
       imageUrl: a.url,
       caption: a.caption,
       secondaryImageUrl: b.url,
       secondaryCaption: b.caption,
-      credit: a.credit || 'Editorial Visual Plate'
+      credit: a.credit || '现场实景'
     });
     occupied.add('after_facts');
   }
 
-  // 插槽 2（第 03 章「完整来龙去脉」后）：通栏宽幅场景大片
-  if (!occupied.has('after_timeline')) {
+  // 插槽 2（第 02 章「完整来龙去脉」后）：通栏宽幅场景大片
+  if (!hasPhotoAt('after_timeline')) {
     const p = nextPhoto();
     provided.push({
       placement: 'after_timeline',
@@ -504,55 +507,68 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
       title: p.title,
       imageUrl: p.url,
       caption: p.caption,
-      credit: p.credit || 'Field Photography Archive'
+      credit: p.credit || '实景纪实'
     });
     occupied.add('after_timeline');
   }
 
-  // 插槽 3（第 04 章「深层原因」后）：一图看懂脉络 SVG 信息图解
+  // 插槽 3（第 03 章「深层原因」后）：一图看懂脉络卡片 + 场景照
   if (!occupied.has('after_causes')) {
     provided.push({
       placement: 'after_causes',
       kind: 'diagram',
       diagramKey: 'auto-flow',
-      title: `一图看懂：${article.topic}专题的因果脉络与多方走向`,
-      caption: '把全文起因转折、深层推手、两派交锋与未来走向凝练为一张视觉图，扫一眼即懂全局。'
+      title: `一图看懂：${article.topic}专题的核心脉络`,
+      caption: '把全文起因、推手、两派分歧与未来走向浓缩成四格直观卡片。'
     });
     occupied.add('after_causes');
   }
-
-  // 插槽 4（第 05 章「多方观点」后）：左图右文杂志分栏
-  if (!occupied.has('after_perspectives')) {
+  if (!hasPhotoAt('after_causes')) {
     const p = nextPhoto();
     provided.push({
-      placement: 'after_perspectives',
+      placement: 'after_causes',
       kind: 'photo',
-      layout: 'split',
+      layout: 'wide',
       title: p.title,
       imageUrl: p.url,
       caption: p.caption,
-      credit: p.credit || 'Editorial Visual Focus'
+      credit: p.credit || '深度实景'
+    });
+  }
+
+  // 插槽 4（第 04 章「多方观点」后）：实景双图对照
+  if (!hasPhotoAt('after_perspectives')) {
+    const a = nextPhoto();
+    const b = nextPhoto();
+    provided.push({
+      placement: 'after_perspectives',
+      kind: 'photo',
+      layout: 'dual',
+      title: `正反对照现场：${a.title}`,
+      imageUrl: a.url,
+      caption: a.caption,
+      secondaryImageUrl: b.url,
+      secondaryCaption: b.caption
     });
     occupied.add('after_perspectives');
   }
 
-  // 插槽 5（第 06 章「深度盘点」后）：左图右文细节照
-  if (!occupied.has('after_highlights')) {
+  // 插槽 5（第 05 章「深度盘点」后）：高清细节照
+  if (!hasPhotoAt('after_highlights')) {
     const p = nextPhoto();
     provided.push({
       placement: 'after_highlights',
       kind: 'photo',
-      layout: 'split',
+      layout: 'wide',
       title: `细节定格 · ${p.title}`,
       imageUrl: p.url,
-      caption: p.caption,
-      credit: p.credit || 'Detail Study'
+      caption: p.caption
     });
     occupied.add('after_highlights');
   }
 
-  // 插槽 6（第 07 章「影响分析」后）：三联胶片实景画廊（视觉高潮收束）
-  if (!occupied.has('after_impacts')) {
+  // 插槽 6（第 06 章「影响分析」后）：三联实景横滑画廊
+  if (!hasPhotoAt('after_impacts')) {
     const a = pack.photos[0] || nextPhoto();
     const b = pack.photos[1] || nextPhoto();
     const c = pack.photos[2] || nextPhoto();
@@ -560,7 +576,7 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
       placement: 'after_impacts',
       kind: 'photo',
       layout: 'triptych',
-      title: `三幕画报速览：从现场、工艺到日常的立体切片`,
+      title: `三幕实景速览：从现场到日常`,
       imageUrl: a.url,
       caption: a.title,
       secondaryImageUrl: b.url,
@@ -572,4 +588,171 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
   }
 
   return provided;
+}
+
+/**
+ * 精选核验视频映射表（经联网核实的真实 YouTube 可内嵌原片 + 精准双平台实拍入口）
+ * 优先使用文章自带的 article.videos（供 Muse 每日自动填入真实新闻/解说视频），
+ * 若未手填，自动按主题匹配核验原片或双平台（B站中文解说 + YouTube 4K 实拍）一键入口，
+ * 确保每篇专题在手机上都能直接看视频、零死链！
+ */
+interface CuratedVideoPreset {
+  directVideos?: ArticleVideo[];
+  biliKeyword: string;
+  ytKeyword: string;
+  whyWatch: string;
+}
+
+const CURATED_VIDEO_PRESETS: Record<string, CuratedVideoPreset> = {
+  'timber-architecture': {
+    directVideos: [
+      {
+        title: 'Vox 纪录短片：人类如何用木头造出摩天大楼（Ascent 实拍）',
+        url: 'https://www.youtube.com/watch?v=2qry7AmdIn8',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/2qry7AmdIn8',
+        platform: 'youtube',
+        channel: 'Vox',
+        thumbnail: '/images/cover-timber-arch.jpg',
+        whyWatch: '3 分钟直击世界最高木构大楼工地，看清 CLT 工程木如何防火承重'
+      },
+      {
+        title: '一镜看懂交叉层压木（CLT）如何改写当代城市天际线',
+        url: 'https://www.youtube.com/watch?v=Xh7b49iyvEY',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/Xh7b49iyvEY',
+        platform: 'youtube',
+        channel: 'Architecture Explained',
+        thumbnail: '/images/inline-timber-clt-joinery.jpg',
+        whyWatch: '用直观动画拆解工程木结构力学与减碳原理'
+      }
+    ],
+    biliKeyword: '木构 摩天大楼 CLT 建筑 纪录片',
+    ytKeyword: 'mass timber CLT skyscraper documentary',
+    whyWatch: '看高层工程木工地吊装与耐火测试实拍，比纯文字直观十倍'
+  },
+  'park-coffee-life': {
+    directVideos: [
+      {
+        title: '实景漫游：纽约传奇口袋公园与城市热岛降温实测',
+        url: 'https://www.youtube.com/watch?v=0KRQujKs54U',
+        embedUrl: 'https://www.youtube-nocookie.com/embed/0KRQujKs54U',
+        platform: 'youtube',
+        channel: 'Urban Design Documentary',
+        thumbnail: '/images/cover-pocket-park.jpg',
+        whyWatch: '跟着镜头走进市中心 300㎡ 街角绿洲，感受树荫水声如何瞬间隔离车流噪音'
+      }
+    ],
+    biliKeyword: '口袋公园 街角 城市微更新 实景',
+    ytKeyword: 'pocket park urban design walkthrough 4K',
+    whyWatch: '沉浸式步行体验街角微绿地与精品手冲日常，一眼看懂空间尺度'
+  },
+  'night-train': {
+    biliKeyword: '欧洲 卧铺 夜车 Nightjet 胶囊舱 体验',
+    ytKeyword: 'OBB Nightjet New Generation Mini Cabin tour 4K',
+    whyWatch: '第一视角实拍新一代欧洲单人胶囊卧铺：折叠小桌、阅读灯、充电口与清晨阿尔卑斯窗景'
+  },
+  'setouchi-island': {
+    biliKeyword: '濑户内海 直岛 安藤忠雄 地中美术馆 旅行 Vlog',
+    ytKeyword: 'Naoshima Setouchi art island Tadao Ando Benesse House 4K',
+    whyWatch: '实拍濑户内海渡轮跳岛、安藤忠雄清水混凝土光影与百年烧杉木老屋改造'
+  },
+  'tactile-design': {
+    biliKeyword: '汽车 实体按键 回归 触屏 Euro NCAP 测评',
+    ytKeyword: 'Euro NCAP 2026 physical buttons vs touchscreens cars',
+    whyWatch: '直观对比盲操实体旋钮 vs 触屏翻菜单的实测耗时与驾驶安全差异'
+  },
+  'ai-tech': {
+    biliKeyword: 'AI 设计 工作流 Figma 生成式 实战',
+    ytKeyword: 'Figma AI design system workflow Config keynote',
+    whyWatch: '看一线设计师现场演示新一代 AI 如何嵌入网格与组件系统协助改稿'
+  },
+  soundscape: {
+    biliKeyword: '城市 声景 建筑 声学 设计 降噪',
+    ytKeyword: 'urban soundscape acoustics architecture design city noise',
+    whyWatch: '戴上耳机直观对比普通玻璃幕墙与声学曲木空间的混响听感差异'
+  },
+  'bookshop-culture': {
+    biliKeyword: '独立书店 纸质书 城市 文化空间 探店',
+    ytKeyword: 'independent bookshop Tokyo Kyoto architecture tour',
+    whyWatch: '实地逛全球最有温度的独立书店与社区夜间书房，感受实体纸页与选书陈列'
+  },
+  'typography-eink': {
+    biliKeyword: '电子墨水屏 专注阅读 字体排版 设计',
+    ytKeyword: 'variable typography editorial design e-ink calm tech review',
+    whyWatch: '直观感受可变字体动态变化与无闪烁墨水屏的纸面阅读质感'
+  },
+  'ocean-science': {
+    biliKeyword: '海底光缆 深海 地震 监测 科普',
+    ytKeyword: 'subsea fiber optic cable earthquake whale monitoring science',
+    whyWatch: '直观动画演示海底光缆如何靠激光反射同时监听地震波与深海鲸歌'
+  },
+  'mountain-trail': {
+    biliKeyword: '欧洲 阿尔卑斯 高山木屋 徒步 体验',
+    ytKeyword: 'Alpine mountain hut architecture hiking Europe 4K',
+    whyWatch: '高海拔山屋实地航拍与离网环保建筑内部探秘'
+  }
+};
+
+export function extractEmbedUrl(rawUrl: string): string | undefined {
+  try {
+    const u = new URL(rawUrl);
+    if (u.hostname.includes('youtube.com') && u.searchParams.get('v')) {
+      return `https://www.youtube-nocookie.com/embed/${u.searchParams.get('v')}`;
+    }
+    if (u.hostname === 'youtu.be' && u.pathname.length > 1) {
+      return `https://www.youtube-nocookie.com/embed/${u.pathname.slice(1)}`;
+    }
+    if (u.hostname.includes('bilibili.com')) {
+      const m = u.pathname.match(/\/video\/(BV[a-zA-Z0-9]+)/);
+      if (m) {
+        return `https://player.bilibili.com/player.html?bvid=${m[1]}&high_quality=1&autoplay=0`;
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return undefined;
+}
+
+export function resolveArticleVideos(article: Article): {
+  directVideos: ArticleVideo[];
+  quickSearchLinks: {
+    bilibiliUrl: string;
+    youtubeUrl: string;
+    whyWatch: string;
+    posterImage: string;
+    biliLabel: string;
+    ytLabel: string;
+  };
+} {
+  const pack = matchVisualPack(article);
+  const preset = CURATED_VIDEO_PRESETS[pack.key] || {
+    biliKeyword: `${article.topic} ${article.subtopics[0] || article.title.slice(0, 14)}`,
+    ytKeyword: `${article.subtopics.slice(0, 2).join(' ')} documentary explained`,
+    whyWatch: `一键看「${article.subtopics[0] || article.topic}」实拍画面与深度解说视频，比纯文字更直观`
+  };
+
+  // 优先展示文章自带的真实视频（含 Muse 每日附带的视频链接），再补充该题材已核验的原片
+  const fromArticle = (article.videos || []).map((v) => ({
+    ...v,
+    embedUrl: v.embedUrl || extractEmbedUrl(v.url),
+    thumbnail: v.thumbnail || resolveSmartCoverImage(article)
+  }));
+
+  const directVideos =
+    fromArticle.length > 0 ? fromArticle : preset.directVideos || [];
+
+  const biliQuery = encodeURIComponent(preset.biliKeyword);
+  const ytQuery = encodeURIComponent(preset.ytKeyword);
+
+  return {
+    directVideos,
+    quickSearchLinks: {
+      bilibiliUrl: `https://m.bilibili.com/search?keyword=${biliQuery}`,
+      youtubeUrl: `https://m.youtube.com/results?search_query=${ytQuery}`,
+      whyWatch: preset.whyWatch,
+      posterImage: pack.photos[0]?.url || resolveSmartCoverImage(article),
+      biliLabel: 'B站中文解说',
+      ytLabel: 'YouTube 实拍'
+    }
+  };
 }
