@@ -261,6 +261,7 @@ export interface RecommendedArticle {
     disliked: boolean;
     bookmarked: boolean;
     readingSeconds: number;
+    read?: boolean;
   };
 }
 

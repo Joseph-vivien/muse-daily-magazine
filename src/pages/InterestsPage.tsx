@@ -2,9 +2,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bookmark,
+  Check,
   CloudDownload,
   CloudUpload,
   Compass,
+  Copy,
   Eye,
   EyeOff,
   Plus,
@@ -35,6 +37,7 @@ export const InterestsPage: React.FC = () => {
   const [syncCfg, setSyncCfg] = useState<GitHubSyncConfig>(() => getGitHubSyncConfig());
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
+  const [copiedRecap, setCopiedRecap] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -190,10 +193,29 @@ export const InterestsPage: React.FC = () => {
     );
   }
 
-  const { profile, config, activeFeedbacks, bookmarkedArticles } = data;
+  const { profile, config, activeFeedbacks, bookmarkedArticles, weeklyRecap } = data;
   const subtopicEntries = Object.entries(profile.subtopicScores).sort((a, b) => b[1] - a[1]);
   const likedRecords = activeFeedbacks.filter((f) => f.action === 'like');
   const dislikedRecords = activeFeedbacks.filter((f) => f.action === 'dislike');
+
+  const handleCopyWeeklyRecap = async () => {
+    const topTopicsText = profile.topics
+      .filter((t) => !t.hidden)
+      .slice(0, 3)
+      .map((t) => `${t.topic}(${t.score}分)`)
+      .join('、');
+    const summaryText = [
+      `【晨刊 · FOLIO MUSE 本周阅读复盘】`,
+      `• 深度阅读：${weeklyRecap.readArticleCount} 篇专题（累计约 ${weeklyRecap.totalReadMinutes} 分钟）`,
+      `• 精选互动：点赞 ${weeklyRecap.likedCount} 篇 · 收藏书架 ${weeklyRecap.bookmarkedCount} 篇`,
+      `• 核心兴趣前三：${topTopicsText}`,
+      `• 最活跃跨界方向：${weeklyRecap.topBridge}`,
+      `• 已解锁新探索领域：${weeklyRecap.exploredNewCount} 个`
+    ].join('\n');
+    await navigator.clipboard.writeText(summaryText);
+    setCopiedRecap(true);
+    window.setTimeout(() => setCopiedRecap(false), 2400);
+  };
 
   // 计算 4 日 20 篇预计配比预览
   const ratioSum = Math.max(1, ratioDraft.core + ratioDraft.adjacent + ratioDraft.novel);
@@ -217,6 +239,58 @@ export const InterestsPage: React.FC = () => {
           </div>
         )}
       </header>
+
+      {/* 每周认知复盘卡片（Weekly Cognitive Recap） */}
+      <section
+        className="panel-block"
+        style={{ marginTop: '1.6rem', marginBottom: 0, borderTop: '3px solid var(--accent-primary)' }}
+        aria-label="本周阅读与认知复盘"
+      >
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '1rem', flexWrap: 'wrap', marginBottom: '1rem' }}>
+          <div>
+            <div className="kicker">WEEKLY COGNITIVE RECAP · 每周认知足迹</div>
+            <h3 style={{ marginTop: '0.25rem' }}>近 7 日阅读与视野拓展复盘</h3>
+          </div>
+          <button type="button" className="btn btn-subtle btn-sm" onClick={() => void handleCopyWeeklyRecap()}>
+            {copiedRecap ? <Check size={14} /> : <Copy size={14} />}
+            {copiedRecap ? '已复制本周复盘' : '复制本周复盘（可发给 Muse / 存笔记）'}
+          </button>
+        </div>
+
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.9rem' }}>
+          <div className="metric-card">
+            <div className="metric-value">
+              {weeklyRecap.readArticleCount} 篇
+            </div>
+            <div className="metric-label">近 7 日深读专题</div>
+            <div className="metric-sub">累计静心阅读约 {weeklyRecap.totalReadMinutes} 分钟</div>
+          </div>
+
+          <div className="metric-card">
+            <div className="metric-value">
+              {weeklyRecap.likedCount} / {weeklyRecap.bookmarkedCount}
+            </div>
+            <div className="metric-label">本周点赞 / 收藏书架</div>
+            <div className="metric-sub">每一次反馈都在精准塑造你的明日专刊</div>
+          </div>
+
+          <div className="metric-card">
+            <div className="metric-value" style={{ fontSize: '1.18rem' }}>
+              {weeklyRecap.topBridge}
+            </div>
+            <div className="metric-label">当前最活跃跨界桥梁</div>
+            <div className="metric-sub">连接你的高分兴趣，持续挖掘交叉实践</div>
+          </div>
+
+          <div className="metric-card">
+            <div className="metric-value">
+              {weeklyRecap.exploredNewCount} 个
+            </div>
+            <div className="metric-label">已解锁全新探索领域</div>
+            <div className="metric-sub">保持 15% 新域探索，远离信息茧房</div>
+          </div>
+        </div>
+      </section>
 
       <div className="dashboard-grid">
         {/* 左主列：当前兴趣分布、手动权重与隐藏、跨界关联、收藏夹 */}

@@ -1,0 +1,268 @@
+{
+  "generatedAt": "2026-12-27T14:43:33.089Z",
+  "windowNote": "最近已发布的 30 篇专题清单。Muse 或自动研究脚本每日选题前请务必避开以下 eventClusterId 与雷同主题，确保每天都有全新话题。",
+  "coveredEventClusters": [
+    "cluster-ai-creative-tools-2026",
+    "cluster-tactile-buttons-revival",
+    "cluster-indie-bookshops-revival",
+    "cluster-europe-night-trains",
+    "cluster-urban-soundscape-design",
+    "cluster-urban-pocket-parks",
+    "cluster-mass-timber-towers",
+    "cluster-calm-eink-devices",
+    "cluster-variable-typography",
+    "cluster-setouchi-island-revitalization",
+    "cluster-subsea-fiber-sensing",
+    "cluster-coffee-terroir-climate",
+    "cluster-spatial-reading-ui",
+    "cluster-micro-museums-adaptive-reuse",
+    "cluster-local-first-knowledge",
+    "cluster-slow-print-magazines",
+    "cluster-mycelium-biomaterials",
+    "cluster-evening-cultural-hours",
+    "cluster-sustainable-alpine-huts",
+    "cluster-agent-protocol-ecosystem"
+  ],
+  "recentArticles": [
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-ai-creative-workflow-editorial",
+      "topic": "科技",
+      "title": "当生成式模型退居幕后：新一代 AI 创意工具如何重塑设计师的判断力",
+      "eventClusterId": "cluster-ai-creative-tools-2026",
+      "subtopics": [
+        "AI创意工具",
+        "数字产品设计",
+        "计算排版"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-tactile-hardware-revival",
+      "topic": "设计",
+      "title": "实体旋钮的回潮：在全触屏时代之后，工业设计为何重新迷恋「盲操手感」",
+      "eventClusterId": "cluster-tactile-buttons-revival",
+      "subtopics": [
+        "触觉交互",
+        "工业设计",
+        "人机界面"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-independent-bookshops-third-place",
+      "topic": "阅读",
+      "title": "不只是买书的地方：全球独立书店如何借「策展与邻里关系」逆势站稳脚跟",
+      "eventClusterId": "cluster-indie-bookshops-revival",
+      "subtopics": [
+        "独立书店",
+        "慢阅读",
+        "社区文化"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-europe-night-trains-revival",
+      "topic": "旅行",
+      "title": "夜色里的轨道复兴：欧洲新一代卧铺列车如何把「睡一觉到另一座城」变成浪漫又现实的选择",
+      "eventClusterId": "cluster-europe-night-trains",
+      "subtopics": [
+        "夜间卧铺列车",
+        "慢旅行",
+        "铁道美学"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-urban-soundscape-acoustics",
+      "topic": "声音与影像",
+      "title": "被忽视的感官设计：建筑师与声学家如何为喧嚣城市「雕琢安静」",
+      "eventClusterId": "cluster-urban-soundscape-design",
+      "subtopics": [
+        "城市声景",
+        "建筑声学",
+        "听觉设计"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-pocket-parks-fifteen-minute-rhythm",
+      "topic": "生活",
+      "title": "街角 300 平方米的治愈力：口袋公园如何改写高密度城市的日常步行节律",
+      "eventClusterId": "cluster-urban-pocket-parks",
+      "subtopics": [
+        "口袋公园",
+        "15分钟城市",
+        "微气候调节"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-mass-timber-skyscrapers",
+      "topic": "建筑",
+      "title": "会呼吸的木构高楼：工程木材如何走出童话木屋，向二十层以上的城市天际线发起挑战",
+      "eventClusterId": "cluster-mass-timber-towers",
+      "subtopics": [
+        "木构建筑",
+        "低碳材料",
+        "空间美学"
+      ]
+    },
+    {
+      "date": "2026-12-27",
+      "id": "2026-12-27-eink-calm-reading-tech",
+      "topic": "科技",
+      "title": "反信息流硬件的崛起：彩色电子墨水与「冷静设备」为何重新赢回深度阅读者",
+      "eventClusterId": "cluster-calm-eink-devices",
+      "subtopics": [
+        "电子墨水",
+        "深度阅读体验",
+        "个人知识图谱"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "id": "2026-12-26-variable-typography-editorial-web",
+      "topic": "设计",
+      "title": "会随光线与屏幕呼吸的文字：可变字体如何把纸本杂志的排印灵魂带回网页",
+      "eventClusterId": "cluster-variable-typography",
+      "subtopics": [
+        "可变字体",
+        "计算排版",
+        "数字产品设计"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "id": "2026-12-26-setouchi-island-slow-travel",
+      "topic": "旅行",
+      "title": "当美术馆成为海岛的呼吸器官：濑户内海跳岛旅行三十年的社区启示",
+      "eventClusterId": "cluster-setouchi-island-revitalization",
+      "subtopics": [
+        "艺术跳岛",
+        "美术馆建筑",
+        "地方风物"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "id": "2026-12-26-deep-sea-fiber-earth-sensing",
+      "topic": "科学与生态",
+      "title": "海底光缆的新副业：科学家如何把全球跨洋通信网变成倾听地球脉动的巨型听诊器",
+      "eventClusterId": "cluster-subsea-fiber-sensing",
+      "subtopics": [
+        "深海光纤传感",
+        "海洋监测",
+        "气候韧性"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "id": "2026-12-26-specialty-coffee-terroir-transparency",
+      "topic": "生活",
+      "title": "一杯手冲背后的风土与气候账本：精品咖啡为何越来越像葡萄酒",
+      "eventClusterId": "cluster-coffee-terroir-climate",
+      "subtopics": [
+        "精品咖啡",
+        "在地饮食",
+        "可持续日常"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "id": "2026-12-26-spatial-reading-interfaces",
+      "topic": "科技",
+      "title": "当页面脱离矩形画框：空间计算与柔性界面正在如何改写「阅读」的物理隐喻",
+      "eventClusterId": "cluster-spatial-reading-ui",
+      "subtopics": [
+        "人机界面",
+        "数字产品设计",
+        "AI创意工具"
+      ]
+    },
+    {
+      "date": "2026-12-26",
+      "id": "2026-12-26-micro-museums-city-memory",
+      "topic": "建筑",
+      "title": "藏在老粮仓与裁缝铺里的微型博物馆：城市更新为什么爱上了「不推倒重来」",
+      "eventClusterId": "cluster-micro-museums-adaptive-reuse",
+      "subtopics": [
+        "空间美学",
+        "城市文化空间",
+        "地方风物"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "id": "2026-12-25-local-first-personal-knowledge",
+      "topic": "科技",
+      "title": "把思考真正握回自己手里：「本地优先」软件如何掀起个人知识库的主权回归",
+      "eventClusterId": "cluster-local-first-knowledge",
+      "subtopics": [
+        "个人知识图谱",
+        "数字出版",
+        "AI创意工具"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "id": "2026-12-25-slow-magazines-print-revival",
+      "topic": "阅读",
+      "title": "当刷屏让人疲惫，为什么昂贵而缓慢的独立季刊反而成了年轻读者的精神奢侈品",
+      "eventClusterId": "cluster-slow-print-magazines",
+      "subtopics": [
+        "独立杂志",
+        "慢阅读",
+        "纸质出版"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "id": "2026-12-25-bio-materials-industrial-craft",
+      "topic": "设计",
+      "title": "从实验室长出来的包装与器物：菌丝体与海藻材料距离替代日常塑料还有几步？",
+      "eventClusterId": "cluster-mycelium-biomaterials",
+      "subtopics": [
+        "生物材料",
+        "工业设计",
+        "低碳材料"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "id": "2026-12-25-walkable-night-economy-quiet-cities",
+      "topic": "生活",
+      "title": "美术馆与图书馆亮灯到晚上九点：城市正在重新发现「不含酒精的夜间生活」",
+      "eventClusterId": "cluster-evening-cultural-hours",
+      "subtopics": [
+        "步行友好",
+        "社区文化",
+        "城市文化空间"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "id": "2026-12-25-mountain-huts-sustainable-trails",
+      "topic": "旅行",
+      "title": "离网自给的高山木屋：欧洲与日本经典徒步路线如何应对暴涨的山野客流",
+      "eventClusterId": "cluster-sustainable-alpine-huts",
+      "subtopics": [
+        "慢旅行",
+        "地方风物",
+        "可持续日常"
+      ]
+    },
+    {
+      "date": "2026-12-25",
+      "id": "2026-12-25-ai-agent-protocol-interoperability",
+      "topic": "科技",
+      "title": "从孤岛聊天框到互联代理网：开放连接协议如何决定下一代个人 AI 助手的成败",
+      "eventClusterId": "cluster-agent-protocol-ecosystem",
+      "subtopics": [
+        "AI代理协作",
+        "开放协议",
+        "个人知识图谱"
+      ]
+    }
+  ]
+}

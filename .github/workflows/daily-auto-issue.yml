@@ -1,0 +1,73 @@
+name: Daily Auto Research & Issue Publish (Optional Fallback)
+
+on:
+  schedule:
+    # 每天北京时间 07:00（UTC 23:00）自动运行
+    - cron: '0 23 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: '若当日文件已存在，是否强制覆盖重新生成'
+        required: false
+        default: 'false'
+
+permissions:
+  contents: write
+
+jobs:
+  auto-research:
+    runs-on: ubuntu-latest
+    # 安全保护：仅当你手动点击运行，或在仓库 Variables 中将 ENABLE_AUTO_DAILY 设为 true 时才自动执行
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_AUTO_DAILY == 'true'
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check GEMINI_API_KEY configured
+        id: check-key
+        env:
+          HAS_KEY: ${{ secrets.GEMINI_API_KEY != '' }}
+        run: |
+          if [ "$HAS_KEY" != "true" ]; then
+            echo "未配置 GEMINI_API_KEY Secret，已安全跳过（如使用 Muse 手动/自动投递则无需配置）。"
+            echo "skip=true" >> $GITHUB_OUTPUT
+          else
+            echo "skip=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Setup Node.js 22
+        if: steps.check-key.outputs.skip == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: 'npm'
+
+      - name: Install dependencies
+        if: steps.check-key.outputs.skip == 'false'
+        run: npm ci
+
+      - name: Generate daily curated edition
+        if: steps.check-key.outputs.skip == 'false'
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL || 'gemini-helium' }}
+        run: |
+          if [ "${{ github.event.inputs.force }}" = "true" ]; then
+            npm run auto-research -- --force
+          else
+            npm run auto-research
+          fi
+
+      - name: Commit new daily edition to trigger GitHub Pages deploy
+        if: steps.check-key.outputs.skip == 'false'
+        run: |
+          git config user.name "Folio Muse Auto Editor"
+          git config user.email "auto-editor@folio-muse.local"
+          git add content/daily/
+          if git diff --cached --quiet; then
+            echo "今日无新增内容变更。"
+          else
+            TODAY=$(TZ=Asia/Shanghai date +%Y-%m-%d)
+            git commit -m "content: 自动生成并发布 ${TODAY} 每日深度专刊"
+            git push
+          fi

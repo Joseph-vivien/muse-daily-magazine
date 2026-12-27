@@ -213,6 +213,33 @@ ${rssItemsXml}
   fs.writeFileSync(path.join(distManifestDir, 'rss.xml'), rssXml, 'utf-8');
   fs.writeFileSync(path.join(publicManifestDir, 'rss.xml'), rssXml, 'utf-8');
 
+  // 2.6 自动导出近 14 天 / 最近 30 篇已报道防重清单（供 Muse 与自动研究脚本严格避重）
+  const recentWindow = articles.slice(0, 30);
+  const recentTopicsPayload = {
+    generatedAt: new Date().toISOString(),
+    windowNote:
+      '最近已发布的 30 篇专题清单。Muse 或自动研究脚本每日选题前请务必避开以下 eventClusterId 与雷同主题，确保每天都有全新话题。',
+    coveredEventClusters: Array.from(new Set(recentWindow.map((a) => a.eventClusterId))),
+    recentArticles: recentWindow.map((a) => ({
+      date: a.date,
+      id: a.id,
+      topic: a.topic,
+      title: a.title,
+      eventClusterId: a.eventClusterId,
+      subtopics: a.subtopics
+    }))
+  };
+  fs.writeFileSync(
+    path.join(distManifestDir, 'recent-topics.json'),
+    JSON.stringify(recentTopicsPayload, null, 2),
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(publicManifestDir, 'recent-topics.json'),
+    JSON.stringify(recentTopicsPayload, null, 2),
+    'utf-8'
+  );
+
   const baseHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
 
   // 3. 更新首页 index.html 的 Open Graph 卡片标签（使用最新头版封面）
@@ -263,6 +290,7 @@ ${rssItemsXml}
   console.log(`   - 合并期号：${editions.length} 期`);
   console.log(`   - 已为全部 ${articles.length} 篇专题生成独立 WhatsApp 封面预览页（Open Graph）`);
   console.log(`   - 已自动导出每日推送纯文本：${publicSiteUrl}/content/latest-whatsapp.txt`);
+  console.log(`   - 已自动导出近 14 天防重清单：${publicSiteUrl}/content/recent-topics.json`);
   console.log(`   - 已自动导出 RSS 订阅源：${publicSiteUrl}/content/rss.xml`);
   console.log(`   - 目标公网根路径：${publicSiteUrl}`);
 }

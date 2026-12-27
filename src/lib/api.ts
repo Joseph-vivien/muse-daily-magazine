@@ -75,11 +75,21 @@ export interface ArticleDetailResponse {
   };
 }
 
+export interface WeeklyRecapStats {
+  readArticleCount: number;
+  totalReadMinutes: number;
+  likedCount: number;
+  bookmarkedCount: number;
+  topBridge: string;
+  exploredNewCount: number;
+}
+
 export interface ProfileDashboardResponse {
   config: UserConfig;
   profile: DerivedUserProfile;
   activeFeedbacks: Array<FeedbackEvent & { articleTitle: string; articleTopic: string }>;
   bookmarkedArticles: Article[];
+  weeklyRecap: WeeklyRecapStats;
 }
 
 export interface EditionSummary {

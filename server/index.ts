@@ -221,11 +221,25 @@ export function createApp(options?: { dataDir?: string }) {
       .map((id) => articleMap.get(id))
       .filter(Boolean);
 
+    const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+    const recentReadings = state.readings.filter((r) => r.lastReadAt >= sevenDaysAgo);
+    const totalReadMinutes = Math.round(
+      recentReadings.reduce((acc, r) => acc + r.totalSeconds, 0) / 60
+    );
+
     res.json({
       config: state.config,
       profile,
       activeFeedbacks,
-      bookmarkedArticles
+      bookmarkedArticles,
+      weeklyRecap: {
+        readArticleCount: recentReadings.length,
+        totalReadMinutes,
+        likedCount: activeFeedbacks.filter((f) => f.action === 'like' && f.timestamp >= sevenDaysAgo).length,
+        bookmarkedCount: bookmarkedArticles.length,
+        topBridge: profile.crossDomainLinks[0]?.bridgeName || '科技 × 设计',
+        exploredNewCount: profile.exploredNewTopics.length
+      }
     });
   });
 
@@ -426,6 +440,26 @@ export function createApp(options?: { dataDir?: string }) {
       recentPositiveArticles: profile.likedArticleIds.slice(-5),
       recentDislikedArticles: profile.dislikedArticleIds.slice(-5),
       mcpTools: MCP_TOOLS_CATALOG.map((t) => ({ name: t.name, description: t.description }))
+    });
+  });
+
+  // 近 14 天已报道防重清单（供 Muse 每日选题前避开重复新闻）
+  app.get('/api/muse/recent-topics', (_req, res) => {
+    const articles = [...store.getArticles()]
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 30);
+    res.json({
+      generatedAt: new Date().toISOString(),
+      windowNote: '最近 30 篇已发布专题清单，请 Muse 选题时严格避开相同的 eventClusterId 与雷同话题。',
+      coveredEventClusters: Array.from(new Set(articles.map((a) => a.eventClusterId))),
+      recentArticles: articles.map((a) => ({
+        date: a.date,
+        id: a.id,
+        topic: a.topic,
+        title: a.title,
+        eventClusterId: a.eventClusterId,
+        subtopics: a.subtopics
+      }))
     });
   });
 

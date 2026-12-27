@@ -15,9 +15,10 @@
 
 请每天早晨按以下流程为我完成深度资讯研究、生成结构化 JSON 并推送 WhatsApp 每日摘要：
 
-【第一步：读取我的最新兴趣画像】
+【第一步：读取我的最新兴趣画像与近 14 天防重清单】
 - 优先查看我最近发给你的兴趣画像 JSON，或读取仓库中的 `sync/muse-briefing.json`（公网地址：`https://raw.githubusercontent.com/<你的用户名>/muse-daily-magazine/main/sync/muse-briefing.json`）。
-- 严格避开 `hiddenTopics` 中我已隐藏的主题，并避开近期已报道过的相同事件（`eventClusterId` 不可重复）。
+- 务必读取近 14 天已报道防重清单：`https://<你的用户名>.github.io/muse-daily-magazine/content/recent-topics.json`，严格避开列表中已出现过的 `eventClusterId` 和雷同话题，确保每天都是全新内容！
+- 严格避开 `hiddenTopics` 中我已隐藏的主题。
 - 若未读到自定义画像，默认按五个核心领域（科技、设计、阅读、生活、旅行）+ 60% 核心兴趣 / 25% 跨界交叉（如 科技×设计） / 15% 全新高质量领域（如建筑、声景、生态、人文）配比选题。
 
 【第二步：精选 5—6 篇高质量深度专题并严格核实信源】

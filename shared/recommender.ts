@@ -409,9 +409,10 @@ function scoreArticleBase(
   const readRecord = readings.find((r) => r.articleId === article.id);
   const unseenSubtopics = article.subtopics.filter((s) => profile.subtopicScores[s] === undefined).length;
   const unseenRatio = article.subtopics.length > 0 ? unseenSubtopics / article.subtopics.length : 0.5;
-  const readPenalty = readRecord && readRecord.totalSeconds > 60 ? -18 : 0;
+  const isRead = Boolean(readRecord && (readRecord.totalSeconds >= 25 || readRecord.maxScrollDepth >= 0.55));
+  const readPenalty = isRead ? -22 : 0;
   const novelty = round1(
-    clamp((article.noveltyHint ?? 74) * 0.6 + unseenRatio * 36 + 10 + readPenalty, 18, 98)
+    clamp((article.noveltyHint ?? 74) * 0.6 + unseenRatio * 36 + 10 + readPenalty, 12, 98)
   );
 
   const activeFeedbacks = feedbacks.filter((f) => !f.revoked);
@@ -565,7 +566,7 @@ export function generateDailyRecommendations(params: {
 
   const profile = deriveUserProfile(articles, feedbacks, readings, config, bucketHistory);
   const hiddenSet = new Set(config.hiddenTopics);
-  const readingMap = new Map(readings.map((r) => [r.articleId, r.totalSeconds]));
+  const readingMap = new Map(readings.map((r) => [r.articleId, r]));
 
   const availableDates = Array.from(
     new Set([...editions.map((e) => e.date), ...articles.map((a) => a.date)])
@@ -589,6 +590,13 @@ export function generateDailyRecommendations(params: {
       breakdown.total = round1(clamp(breakdown.total + 4.5, 0, 100));
     }
 
+    const rRec = readingMap.get(article.id);
+    const isRead = Boolean(rRec && (rRec.totalSeconds >= 25 || rRec.maxScrollDepth >= 0.55));
+    // 已读柔和让位：在首页排序中略微退后，让未读新专题优先浮现（不影响历史归档查阅）
+    if (isRead && !profile.dislikedArticleIds.includes(article.id)) {
+      breakdown.total = round1(clamp(breakdown.total - 3.2, 0, 100));
+    }
+
     const reason = buildRecommendationReason(article, bucket, breakdown, profile, bridgeName);
 
     return {
@@ -603,7 +611,8 @@ export function generateDailyRecommendations(params: {
         liked: profile.likedArticleIds.includes(article.id),
         disliked: profile.dislikedArticleIds.includes(article.id),
         bookmarked: profile.bookmarkedArticleIds.includes(article.id),
-        readingSeconds: readingMap.get(article.id) ?? 0
+        readingSeconds: rRec?.totalSeconds ?? 0,
+        read: isRead
       }
     };
   });

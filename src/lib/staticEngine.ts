@@ -247,11 +247,24 @@ export const staticApi = {
     const bookmarkedArticles = profile.bookmarkedArticleIds
       .map((id) => articleMap.get(id))
       .filter((x): x is Article => Boolean(x));
+    const sevenDaysAgo = new Date(Date.now() - 7 * 86400000).toISOString();
+    const recentReadings = state.readings.filter((r) => r.lastReadAt >= sevenDaysAgo);
+    const totalReadMinutes = Math.round(
+      recentReadings.reduce((acc, r) => acc + r.totalSeconds, 0) / 60
+    );
     return {
       config: state.config,
       profile,
       activeFeedbacks,
-      bookmarkedArticles
+      bookmarkedArticles,
+      weeklyRecap: {
+        readArticleCount: recentReadings.length,
+        totalReadMinutes,
+        likedCount: activeFeedbacks.filter((f) => f.action === 'like' && f.timestamp >= sevenDaysAgo).length,
+        bookmarkedCount: bookmarkedArticles.length,
+        topBridge: profile.crossDomainLinks[0]?.bridgeName || '科技 × 设计',
+        exploredNewCount: profile.exploredNewTopics.length
+      }
     };
   },
 

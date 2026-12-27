@@ -51,3 +51,15 @@ git push -u origin main
 4. 当你在手机网页上点赞/点踩了一阵子想同步新口味给电脑和 Muse 时：
    - **懒人同步**：在 `/interests` 填一次 GitHub 细粒度 Token，点一下「上传同步到 GitHub」，手机、电脑和 Muse 同步共享；
    - **手动同步**：打开 `/studio` 点一下「一键复制最新兴趣画像发给 Muse」发回聊天框即可。
+
+---
+
+## 进阶备选：不依赖 Muse，让 GitHub 仓库每天早 7 点自己全自动出新刊！
+
+项目已内置可选的自动研究工作流 `.github/workflows/daily-auto-issue.yml` 与脚本 `scripts/auto-research-daily.ts`（基于官方 `@google/genai` SDK + `gemini-helium` 模型 + 全球公开权威 RSS 源 + 近 14 天防重清单）。
+
+平时它默认保持关闭不会打扰你；如果将来你想让 GitHub 仓库**完全独立自给自足每天早 7 点自动出刊**：
+1. 在你的 GitHub 仓库打开 **Settings > Secrets and variables > Actions**：
+   - 在 **Secrets** 中新增 `GEMINI_API_KEY`（填入你的 Gemini API Key）。
+   - 在 **Variables** 中新增 `ENABLE_AUTO_DAILY`，值填 `true`。
+2. 此后每天北京时间 07:00，GitHub 会自动抓取最新权威资讯 → 结合你的兴趣画像与防重清单撰写 5 篇深度九章专题 → 校验提交并发布上线，同时刷新 `content/latest-whatsapp.txt` 与 `content/rss.xml`！你也可以随时在 Actions 页面手动点 **Run workflow** 立即试跑一次。

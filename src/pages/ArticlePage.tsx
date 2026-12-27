@@ -12,6 +12,7 @@ import {
   Compass,
   Copy,
   Globe2,
+  Headphones,
   Info,
   List,
   Share2,
@@ -25,6 +26,7 @@ import {
 import type { Article, EpistemicTag } from '@shared/types';
 import { api, type ArticleDetailResponse } from '@/lib/api';
 import { EditorialImage } from '@/components/EditorialImage';
+import { AudioBriefPlayer } from '@/components/AudioBriefPlayer';
 import { FeedbackActions } from '@/components/FeedbackActions';
 import { QuoteCardModal } from '@/components/QuoteCardModal';
 
@@ -174,11 +176,13 @@ export const ArticlePage: React.FC = () => {
   });
   const [expandedEvidence, setExpandedEvidence] = useState<Record<number, boolean>>({});
   const [showTocDrawer, setShowTocDrawer] = useState(false);
+  const [showAudioPlayer, setShowAudioPlayer] = useState(false);
   const [quoteCardTarget, setQuoteCardTarget] = useState<{ text: string; source?: string } | null>(null);
   const [dockFeedbackBusy, setDockFeedbackBusy] = useState(false);
 
   const maxScrollRef = useRef(0);
   const accumulatedSecRef = useRef(0);
+  const markedReadRef = useRef(false);
 
   useEffect(() => {
     window.localStorage.setItem('folio-muse-font-size', fontSize);
@@ -209,6 +213,15 @@ export const ArticlePage: React.FC = () => {
     if (!id) return;
     maxScrollRef.current = 0;
     accumulatedSecRef.current = 0;
+    markedReadRef.current = false;
+
+    const flushSignal = (force = false) => {
+      if (accumulatedSecRef.current >= 15 || (force && maxScrollRef.current >= 0.55)) {
+        const delta = Math.max(accumulatedSecRef.current, force ? 25 : 15);
+        accumulatedSecRef.current = 0;
+        void api.recordReadingSignal(id, delta, maxScrollRef.current).catch(() => {});
+      }
+    };
 
     const onScroll = () => {
       const doc = document.documentElement;
@@ -219,29 +232,31 @@ export const ArticlePage: React.FC = () => {
       if (ratio > maxScrollRef.current) {
         maxScrollRef.current = ratio;
       }
+      // 滚过 55% 立即记入已读（避免手机浏览器直接切走丢数据）
+      if (ratio >= 0.55 && !markedReadRef.current) {
+        markedReadRef.current = true;
+        flushSignal(true);
+      }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         accumulatedSecRef.current += 5;
+        if (accumulatedSecRef.current >= 25 && !markedReadRef.current) {
+          markedReadRef.current = true;
+          flushSignal(false);
+        }
       }
     }, 5000);
 
-    const flushSignal = () => {
-      if (accumulatedSecRef.current >= 15) {
-        const delta = accumulatedSecRef.current;
-        accumulatedSecRef.current = 0;
-        void api.recordReadingSignal(id, delta, maxScrollRef.current).catch(() => {});
-      }
-    };
-
-    window.addEventListener('beforeunload', flushSignal);
+    const onUnload = () => flushSignal(false);
+    window.addEventListener('beforeunload', onUnload);
     return () => {
       window.removeEventListener('scroll', onScroll);
-      window.removeEventListener('beforeunload', flushSignal);
+      window.removeEventListener('beforeunload', onUnload);
       window.clearInterval(interval);
-      flushSignal();
+      flushSignal(false);
     };
   }, [id]);
 
@@ -443,8 +458,17 @@ export const ArticlePage: React.FC = () => {
           </span>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-          <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>字号</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={`fb-pill ${showAudioPlayer ? 'active-like' : ''}`}
+            onClick={() => setShowAudioPlayer((v) => !v)}
+            title="开启浏览器原生中文语音播报重点"
+          >
+            <Headphones size={13} />
+            {showAudioPlayer ? '收起语音' : '听重点'}
+          </button>
+          <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)', marginLeft: '0.2rem' }}>字号</span>
           <button
             type="button"
             className={`fb-pill ${fontSize === 'sm' ? 'active-bookmark' : ''}`}
@@ -470,6 +494,9 @@ export const ArticlePage: React.FC = () => {
       </div>
 
       {/* 30 秒看懂全局：三大视觉高亮指标卡（立刻建立视觉锚点，不再一进来就撞上文字墙！） */}
+      {showAudioPlayer && (
+        <AudioBriefPlayer article={article} onClose={() => setShowAudioPlayer(false)} />
+      )}
       <section className="metrics-strip" aria-label="30秒关键看点">
         {keyMetrics.map((m, idx) => (
           <div key={idx} className="metric-card">
@@ -1197,6 +1224,18 @@ export const ArticlePage: React.FC = () => {
               <span className="dock-divider" />
             </>
           )}
+          <button
+            type="button"
+            className={`dock-btn ${showAudioPlayer ? 'active' : ''}`}
+            onClick={() => {
+              setShowAudioPlayer((v) => !v);
+              if (!showAudioPlayer) window.scrollTo({ top: 320, behavior: 'smooth' });
+            }}
+            title="语音播报本篇重点"
+          >
+            <Headphones size={13} />
+            听
+          </button>
           <button
             type="button"
             className={`dock-btn ${readMode === 'skim' ? 'active' : ''}`}

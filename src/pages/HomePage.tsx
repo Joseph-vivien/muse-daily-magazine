@@ -229,6 +229,7 @@ export const HomePage: React.FC = () => {
                 <div style={{ display: 'flex', alignItems: 'center', gap: '0.55rem', flexWrap: 'wrap' }}>
                   <span className="kicker">今日封面重点 · {lead.article.topic}</span>
                   <span className={`bucket-badge ${lead.bucket}`}>{lead.bucketLabel}</span>
+                  {lead.userState.read && <span className="epistemic-pill fact">✓ 已读</span>}
                   {lead.article.isDemo && <span className="demo-ribbon">演示专题</span>}
                 </div>
 
@@ -301,6 +302,7 @@ export const HomePage: React.FC = () => {
                     <span className="editorial-story-index">0{idx + 2}</span>
                     <span className="kicker">{entry.article.topic}</span>
                     <span className={`bucket-badge ${entry.bucket}`}>{entry.bucketLabel}</span>
+                    {entry.userState.read && <span className="epistemic-pill fact">✓ 已读</span>}
                   </div>
                   <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.75rem', color: 'var(--ink-muted)' }}>
                     {entry.article.readingTimeMinutes} 分钟 · {entry.article.sources[0]?.publisher}
