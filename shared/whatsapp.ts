@@ -43,15 +43,19 @@ function cleanOneLine(text: string): string {
   return (text || '').replace(/\s+/g, ' ').trim();
 }
 
-function compactIndexLine(hook: string, title: string, maxLen = 28): string {
-  const base = cleanOneLine(hook || title).replace(/[。！？.]+$/, '');
-  if (base.length <= maxLen) return base;
-  // 若有分句标点且前半句够完整（>=12字），直接取前半句更利落
-  const firstClause = base.split(/[，,；;——]/)[0]?.trim() || '';
-  if (firstClause.length >= 12 && firstClause.length <= maxLen) {
-    return firstClause;
+function compactHeadlineForQuote(title: string, maxLen = 24): string {
+  const clean = cleanOneLine(title);
+  if (clean.length <= maxLen) return clean;
+  const parts = clean.split(/[：:]/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length >= 2) {
+    // 若前半句过短（如「八层先行」仅 4 字），核心主体在冒号后半段
+    const main = parts[0].length <= 8 ? parts.slice(1).join('：') : parts[0];
+    if (main.length <= maxLen) return main;
+    const firstClause = main.split(/[，,；;]/)[0]?.trim() || main;
+    if (firstClause.length >= 12 && firstClause.length <= maxLen) return firstClause;
+    return `${main.slice(0, maxLen - 1)}…`;
   }
-  return `${base.slice(0, maxLen - 1)}…`;
+  return `${clean.slice(0, maxLen - 1)}…`;
 }
 
 export function buildWhatsAppDigest(
@@ -62,9 +66,9 @@ export function buildWhatsAppDigest(
 ): WhatsAppDigestResponse {
   const baseUrl = normalizeBaseUrl(publicBaseUrl);
   const items = rec.dailyItems.map((entry, idx) => {
-    const hook = cleanOneLine(entry.article.whatsappHook || entry.article.summary);
-    const shortTitle = compactIndexLine(hook, entry.article.title, 28);
-    const oneLiner = hook.length >= 12 ? hook : `${shortTitle} — ${hook}`;
+    const hook = cleanOneLine(entry.article.whatsappHook || entry.article.summary).replace(/[。]+$/, '');
+    const shortTitle = compactHeadlineForQuote(entry.article.title, 24);
+    const oneLiner = hook.length >= 10 ? hook : shortTitle;
     const shortUrl = `${baseUrl}/${idx + 1}`;
     return {
       index: idx + 1,
@@ -88,37 +92,38 @@ export function buildWhatsAppDigest(
   let text = '';
 
   if (style === 'minimal') {
-    // 极简纯数字早报（0 空行堆砌 + 顶部 1 个总入口）
+    // 极简纯数字早报（0 空行堆砌 + 底部 1 个总入口）
     const lines = [
-      `☀️ *今日早报 · ${dateCn}*${demoTag}`,
-      ...items.map((it) => `${it.index}. 【${it.shortTopic}】${it.hook}`),
-      `👉 看图解与详情：${baseUrl}`
+      `*晨刊 · ${dateCn}*${demoTag}`,
+      ...items.map((it) => `${it.index}. \`${it.shortTopic}\` ${it.hook}`),
+      `全部简报：${baseUrl}`
     ];
     text = lines.join('\n');
   } else if (style === 'detailed') {
-    // 完整专题直链版（含每篇永久独立 URL）
+    // 完整永久专题链接版（备选）
     const lines = [
-      `☀️ *晨刊每日简报 · ${dateCn}*${demoTag}`,
+      `*晨刊 · ${dateCn}*${demoTag}`,
       '',
       ...items.flatMap((it) => [
-        `${it.emoji} *0${it.index}【${it.topic}】${it.title}*`,
-        `${it.hook}`,
-        `详情：${it.url}`,
+        `> *0${it.index}* \`${it.shortTopic}\` *${it.title}*`,
+        `> ${it.hook}`,
+        `${it.url}`,
         ''
       ]),
       `全部简报首页：${baseUrl}`
     ];
     text = lines.join('\n');
   } else {
-    // 定版推荐：搭配「版式01+数字角标海报图」，紧贴每个主题附带 1 条极短 /1–/5 直达短链，点哪个直接跳哪个！
-    const lines = [
-      `*晨刊简报 · ${dateCn}*${demoTag}（点编号短链直达该篇）`,
-      ...items.flatMap((it) => [
-        `*0${it.index}【${it.shortTopic}】${it.shortTitle}*`,
+    // 定版推荐（版式一 / 引用竖线报刊风）：
+    // 100% WhatsApp 原生纯文字格式（> 左竖线 + `灰底领域标签` + *粗体标题* + 极短 /1–/5 直达链接），绝不发图片附件！
+    const blocks = items.map((it) =>
+      [
+        `> *0${it.index}* \`${it.shortTopic}\` *${it.shortTitle}*`,
+        `> ${it.hook}`,
         `${it.shortUrl}`
-      ])
-    ];
-    text = lines.join('\n');
+      ].join('\n')
+    );
+    text = [`*晨刊 · ${dateCn}*${demoTag}`, ...blocks].join('\n\n');
   }
 
   const shareUrl = `https://wa.me/?text=${encodeURIComponent(text)}`;
