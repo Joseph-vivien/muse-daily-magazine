@@ -487,5 +487,24 @@ export const staticApi = {
       recentPositiveArticles: profile.likedArticleIds.slice(-5),
       recentDislikedArticles: profile.dislikedArticleIds.slice(-5)
     };
+  },
+
+  exportLocalSnapshot() {
+    return {
+      updatedAt: new Date().toISOString(),
+      config: getConfigSync(),
+      feedbacks: readLs<FeedbackEvent[]>(KEYS.feedbacks, []),
+      readings: readLs<ReadingSignal[]>(KEYS.readings, [])
+    };
+  },
+
+  applyCloudSnapshot(snapshot: {
+    config: UserConfig;
+    feedbacks: FeedbackEvent[];
+    readings: ReadingSignal[];
+  }) {
+    if (snapshot.config) writeLs(KEYS.config, snapshot.config);
+    if (Array.isArray(snapshot.feedbacks)) writeLs(KEYS.feedbacks, snapshot.feedbacks);
+    if (Array.isArray(snapshot.readings)) writeLs(KEYS.readings, snapshot.readings);
   }
 };

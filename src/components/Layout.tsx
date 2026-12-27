@@ -1,14 +1,16 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import {
   Archive,
   BookOpen,
   Compass,
   Palette,
+  Search,
   Send
 } from 'lucide-react';
 import type { ThemeId } from '@shared/types';
 import { useTheme } from '@/context/ThemeContext';
+import { SearchModal } from '@/components/SearchModal';
 
 function formatTodayCn(): string {
   const now = new Date();
@@ -18,6 +20,19 @@ function formatTodayCn(): string {
 
 export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { theme, setTheme, themes, currentMeta } = useTheme();
+  const [searchOpen, setSearchOpen] = useState(false);
+
+  // 全局快捷键 Ctrl+K / Cmd+K 呼出杂志检索浮层
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
 
   return (
     <div className="mag-shell">
@@ -43,7 +58,17 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
             </div>
 
             <div className="masthead-right-tools">
-              <label htmlFor="global-theme-switch" className="sr-only" style={{ display: 'none' }}>
+              <button
+                type="button"
+                className="btn btn-subtle btn-sm"
+                onClick={() => setSearchOpen(true)}
+                aria-label="全站搜索专题"
+                title="搜索所有历史专题与收藏（快捷键 Ctrl+K）"
+              >
+                <Search size={14} />
+                搜索
+              </button>
+              <label htmlFor="global-theme-switch" style={{ display: 'none' }}>
                 切换视觉风格
               </label>
               <select
@@ -89,8 +114,8 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
                 WhatsApp & Muse 工坊
               </NavLink>
             </div>
-            <span className="demo-ribbon" title="内置示例期号均标注演示内容，导入 Muse 内容后将自动转为正式期号">
-              演示内容已就绪 · 支持 Muse 导入
+            <span className="demo-ribbon" title="支持零服务器 GitHub Pages 托管与 Muse 每日更新">
+              演示内容已就绪 · 支持 GitHub Pages
             </span>
           </nav>
         </div>
@@ -107,11 +132,13 @@ export const Layout: React.FC<{ children: React.ReactNode }> = ({ children }) =>
           </div>
           <div style={{ display: 'flex', gap: '1.2rem', flexWrap: 'wrap' }}>
             <Link to="/themes">六大杂志主题</Link>
-            <Link to="/interests">推荐算法与画像</Link>
-            <Link to="/studio">WhatsApp 推送与 Muse 接入</Link>
+            <Link to="/interests">推荐算法与云同步</Link>
+            <Link to="/studio">WhatsApp 模拟器与 Muse 交接</Link>
           </div>
         </div>
       </footer>
+
+      <SearchModal open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
   );
 };

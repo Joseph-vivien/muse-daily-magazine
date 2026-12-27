@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import type { RecommendationResponse, RecommendedArticle } from '@shared/types';
 import { api } from '@/lib/api';
-import { resolveAssetUrl } from '@/lib/assets';
+import { EditorialImage } from '@/components/EditorialImage';
 import { FeedbackActions } from '@/components/FeedbackActions';
 
 function formatDateHeading(dateStr: string): string {
@@ -218,10 +218,10 @@ export const HomePage: React.FC = () => {
           <div className="lead-story-surface">
             <div className="lead-story-grid">
               <Link to={`/article/${lead.article.id}`} className="editorial-photo-frame lead-photo-wrap">
-                <img
-                  src={resolveAssetUrl(lead.article.coverImage)}
+                <EditorialImage
+                  src={lead.article.coverImage}
                   alt={lead.article.title}
-                  className="editorial-photo"
+                  topic={lead.article.topic}
                 />
               </Link>
 
@@ -308,10 +308,10 @@ export const HomePage: React.FC = () => {
                 </div>
 
                 <Link to={`/article/${entry.article.id}`} className="editorial-photo-frame story-thumb-wrap">
-                  <img
-                    src={resolveAssetUrl(entry.article.coverImage)}
+                  <EditorialImage
+                    src={entry.article.coverImage}
                     alt={entry.article.title}
-                    className="editorial-photo"
+                    topic={entry.article.topic}
                     loading="lazy"
                   />
                 </Link>

@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Bookmark,
+  CloudDownload,
+  CloudUpload,
   Compass,
   Eye,
   EyeOff,
@@ -14,7 +16,15 @@ import {
   Undo2,
   X
 } from 'lucide-react';
-import { api, type ProfileDashboardResponse } from '@/lib/api';
+import { api, isStaticMode, type ProfileDashboardResponse } from '@/lib/api';
+import { staticApi } from '@/lib/staticEngine';
+import {
+  getGitHubSyncConfig,
+  pullProfileFromGitHub,
+  pushProfileToGitHub,
+  saveGitHubSyncConfig,
+  type GitHubSyncConfig
+} from '@/lib/githubSync';
 
 export const InterestsPage: React.FC = () => {
   const [data, setData] = useState<ProfileDashboardResponse | null>(null);
@@ -22,6 +32,9 @@ export const InterestsPage: React.FC = () => {
   const [savingMsg, setSavingMsg] = useState<string | null>(null);
   const [newTopicInput, setNewTopicInput] = useState('');
   const [ratioDraft, setRatioDraft] = useState({ core: 60, adjacent: 25, novel: 15 });
+  const [syncCfg, setSyncCfg] = useState<GitHubSyncConfig>(() => getGitHubSyncConfig());
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncStatus, setSyncStatus] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -118,6 +131,55 @@ export const InterestsPage: React.FC = () => {
     });
     notify(mode === 'all' ? '已重置全部兴趣画像与推荐配置' : '已清除全部交互历史记录');
     await load();
+  };
+
+  const handlePushGitHubSync = async () => {
+    setSyncBusy(true);
+    setSyncStatus(null);
+    try {
+      saveGitHubSyncConfig(syncCfg);
+      const [briefing, inStatic] = await Promise.all([api.getMuseBriefing(), isStaticMode()]);
+      const snapshot = inStatic
+        ? staticApi.exportLocalSnapshot()
+        : {
+            updatedAt: new Date().toISOString(),
+            config: data!.config,
+            feedbacks: data!.activeFeedbacks,
+            readings: []
+          };
+      const syncedAt = await pushProfileToGitHub(syncCfg, snapshot, briefing);
+      setSyncCfg((prev) => ({ ...prev, enabled: true, lastSyncedAt: syncedAt }));
+      setSyncStatus('已同步至 GitHub 仓库的 sync/profile.json 与 sync/muse-briefing.json！换设备可随时拉取，Muse 也可直接读取。');
+    } catch (err) {
+      setSyncStatus(err instanceof Error ? err.message : '上传同步失败');
+    } finally {
+      setSyncBusy(false);
+    }
+  };
+
+  const handlePullGitHubSync = async () => {
+    setSyncBusy(true);
+    setSyncStatus(null);
+    try {
+      saveGitHubSyncConfig(syncCfg);
+      const cloud = await pullProfileFromGitHub(syncCfg);
+      if (!cloud) {
+        setSyncStatus('仓库中尚未找到 sync/profile.json，请先在另一台设备上点击「上传同步到 GitHub」。');
+        return;
+      }
+      if (await isStaticMode()) {
+        staticApi.applyCloudSnapshot(cloud);
+      } else {
+        await api.updateConfig(cloud.config);
+      }
+      setSyncCfg(getGitHubSyncConfig());
+      setSyncStatus(`已从 GitHub 成功拉取云端偏好（快照时间 ${cloud.updatedAt.slice(0, 16).replace('T', ' ')}）！`);
+      await load();
+    } catch (err) {
+      setSyncStatus(err instanceof Error ? err.message : '拉取同步失败');
+    } finally {
+      setSyncBusy(false);
+    }
   };
 
   if (loading || !data) {
@@ -579,7 +641,67 @@ export const InterestsPage: React.FC = () => {
             </div>
           </section>
 
-          {/* 9. 清除历史与重置推荐 */}
+          {/* 9. 免服务器 GitHub 跨设备云同步（手机 ↔ 电脑 ↔ Muse 全闭环） */}
+          <section className="panel-block">
+            <div className="kicker">GITHUB CLOUD SYNC · 免服务器跨端同步</div>
+            <h3>手机 ↔ 电脑 ↔ Muse 双向同步</h3>
+            <p className="panel-desc">
+              无需服务器！填入你的 GitHub 仓库与细粒度 Token（仅存在当前浏览器本地，勾选该仓库 <code>Contents: Read &amp; Write</code>），即可把点赞、收藏与兴趣画像同步到 <code>sync/profile.json</code> 与 <code>sync/muse-briefing.json</code>。
+            </p>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.8rem' }}>
+              <input
+                type="text"
+                value={syncCfg.repo}
+                onChange={(e) => setSyncCfg((p) => ({ ...p, repo: e.target.value.trim() }))}
+                placeholder="GitHub 仓库（如：yourname/muse-daily-magazine）"
+                style={{
+                  padding: '0.45rem 0.7rem',
+                  border: '1px solid var(--border-hairline)',
+                  background: 'var(--bg-page)',
+                  fontSize: '0.82rem'
+                }}
+              />
+              <input
+                type="password"
+                value={syncCfg.token}
+                onChange={(e) => setSyncCfg((p) => ({ ...p, token: e.target.value.trim() }))}
+                placeholder="GitHub Fine-Grained Token（github_pat_...）"
+                style={{
+                  padding: '0.45rem 0.7rem',
+                  border: '1px solid var(--border-hairline)',
+                  background: 'var(--bg-page)',
+                  fontSize: '0.82rem'
+                }}
+              />
+            </div>
+            <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn btn-primary btn-sm"
+                disabled={syncBusy}
+                onClick={() => void handlePushGitHubSync()}
+              >
+                <CloudUpload size={14} />
+                {syncBusy ? '同步中…' : '上传同步到 GitHub'}
+              </button>
+              <button
+                type="button"
+                className="btn btn-subtle btn-sm"
+                disabled={syncBusy}
+                onClick={() => void handlePullGitHubSync()}
+              >
+                <CloudDownload size={14} />
+                从 GitHub 拉取还原
+              </button>
+            </div>
+            {syncStatus && (
+              <div className="boundary-callout" style={{ marginTop: '0.75rem', fontSize: '0.78rem' }}>
+                {syncStatus}
+              </div>
+            )}
+          </section>
+
+          {/* 10. 清除历史与重置推荐 */}
           <section className="panel-block" style={{ borderColor: 'var(--accent-danger)' }}>
             <div className="kicker" style={{ color: 'var(--accent-danger)' }}>
               DATA CONTROL

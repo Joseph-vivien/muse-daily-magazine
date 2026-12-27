@@ -1,18 +1,32 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowUpRight,
+  Bookmark,
+  BookOpen,
+  Building2,
   Check,
+  ChevronDown,
+  ChevronUp,
   Compass,
   Copy,
+  Globe2,
   Info,
-  Share2
+  List,
+  Share2,
+  Sparkles,
+  ThumbsDown,
+  ThumbsUp,
+  UserCheck,
+  X,
+  Zap
 } from 'lucide-react';
-import type { EpistemicTag } from '@shared/types';
+import type { Article, EpistemicTag } from '@shared/types';
 import { api, type ArticleDetailResponse } from '@/lib/api';
-import { resolveAssetUrl } from '@/lib/assets';
+import { EditorialImage } from '@/components/EditorialImage';
 import { FeedbackActions } from '@/components/FeedbackActions';
+import { QuoteCardModal } from '@/components/QuoteCardModal';
 
 const EPISTEMIC_META: Record<EpistemicTag, { label: string; className: string }> = {
   fact: { label: '已证实事实', className: 'fact' },
@@ -28,22 +42,153 @@ const SOURCE_TYPE_LABELS: Record<string, string> = {
   reference: '延伸参考'
 };
 
+const SIGNIFICANCE_LABELS: Record<string, string> = {
+  origin: '事件起源',
+  turning_point: '关键转折',
+  milestone: '重要里程碑',
+  recent: '最新演进'
+};
+
+const LIKELIHOOD_PERCENT: Record<string, number> = {
+  较高: 78,
+  中等: 52,
+  较低: 26,
+  不确定: 40
+};
+
+/**
+ * 智能扫读重点渲染器：
+ * 自动为「核心概念引号」、关键数字/百分比与单位加上杂志级视觉锚点，
+ * 让读者即使快速扫读也能一眼抓重点，彻底告别“密密麻麻纯文字墙”。
+ */
+function renderScannableText(text: string): React.ReactNode {
+  const regex = /(「[^」]{2,26}」|\d+(?:\.\d+)?(?:\s*[—–-]\s*\d+(?:\.\d+)?)?(?:%|‰|倍|小时|分钟|秒|年|公里|米|平方米|万|亿|kg\s*CO₂|kg|℃|°C|欧元|美元|元|层|篇|个)?)/g;
+  const parts = text.split(regex);
+  return parts.map((part, idx) => {
+    if (!part) return null;
+    if (part.startsWith('「') && part.endsWith('」')) {
+      return (
+        <span key={idx} className="text-highlight-term">
+          {part}
+        </span>
+      );
+    }
+    if (/^\d/.test(part) && part.length >= 2) {
+      return (
+        <span key={idx} className="text-highlight-num">
+          {part}
+        </span>
+      );
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+/**
+ * 自动为每篇文章提炼 3 张「30 秒看懂全局」大号视觉指标卡
+ * （即使未来由 Muse 每日新生成文章未手动配图，也能立刻呈现一眼抓住注意力的视觉重点）
+ */
+function deriveKeyMetrics(article: Article): Array<{ value: string; label: string; sub: string }> {
+  const metrics: Array<{ value: string; label: string; sub: string }> = [];
+
+  // 卡片 1：优先提炼图表中的核心极值对比，否则提炼时间跨度
+  const chart = article.sections.deepHighlights.chart;
+  if (chart && chart.data.length >= 2) {
+    const sorted = [...chart.data].sort((a, b) => b.value - a.value);
+    const high = sorted[0];
+    const low = sorted[sorted.length - 1];
+    metrics.push({
+      value: `${low.value} vs ${high.value}${high.unit || ''}`,
+      label: '关键数据反差',
+      sub: `${low.label} 对比 ${high.label}`
+    });
+  } else if (article.sections.timeline.length >= 2) {
+    const first = article.sections.timeline[0];
+    const last = article.sections.timeline[article.sections.timeline.length - 1];
+    metrics.push({
+      value: `${first.date.split(/[—–-]/)[0]} → ${last.date.split(/[—–-]/).pop()}`,
+      label: `${article.sections.timeline.length} 个关键演进阶段`,
+      sub: last.title
+    });
+  }
+
+  // 卡片 2：核心争议张力（双方立场）
+  const vps = article.sections.perspectives.viewpoints;
+  if (vps.length >= 2) {
+    metrics.push({
+      value: `${vps[0].stance} × ${vps[1].stance}`,
+      label: '核心交锋焦点',
+      sub: article.sections.perspectives.controversySummary
+    });
+  }
+
+  // 卡片 3：信源权威度与最可能趋势
+  const avgRel = Math.round(
+    article.sources.reduce((acc, s) => acc + s.reliabilityScore, 0) /
+      Math.max(1, article.sources.length)
+  );
+  const topScenario = article.sections.futureOutlook.scenarios[0];
+  metrics.push({
+    value: `${avgRel}/100`,
+    label: `${article.sources.length} 份权威信源核验均分`,
+    sub: topScenario
+      ? `未来趋势（${topScenario.timeframe}）：${topScenario.likelihood}可能`
+      : `深度阅读约 ${article.readingTimeMinutes} 分钟`
+  });
+
+  return metrics.slice(0, 3);
+}
+
+/** 从多方观点中挑出最具感染力的一句金句，用于杂志中段全宽呼吸断点 */
+function pickFeaturedQuote(article: Article): { text: string; holder: string; stance: string } {
+  const withQuote = article.sections.perspectives.viewpoints.find((v) => v.quote && v.quote.trim());
+  if (withQuote && withQuote.quote) {
+    return {
+      text: withQuote.quote,
+      holder: withQuote.holder,
+      stance: withQuote.stance
+    };
+  }
+  return {
+    text: `「${article.whatsappHook || article.summary}」`,
+    holder: '晨刊 · FOLIO MUSE 编辑部提炼',
+    stance: article.topic
+  };
+}
+
 export const ArticlePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const [detail, setDetail] = useState<ArticleDetailResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [readProgress, setReadProgress] = useState(0);
+  const [showFloatingDock, setShowFloatingDock] = useState(false);
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [showExplore, setShowExplore] = useState(false);
+
+  // 全新阅读减负体验状态：速览 vs 深读、字号调节、证据展开、目录抽屉、金句卡片弹窗
+  const [readMode, setReadMode] = useState<'full' | 'skim'>('full');
+  const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>(() => {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem('folio-muse-font-size') : null;
+    return saved === 'sm' || saved === 'lg' ? saved : 'md';
+  });
+  const [expandedEvidence, setExpandedEvidence] = useState<Record<number, boolean>>({});
+  const [showTocDrawer, setShowTocDrawer] = useState(false);
+  const [quoteCardTarget, setQuoteCardTarget] = useState<{ text: string; source?: string } | null>(null);
+  const [dockFeedbackBusy, setDockFeedbackBusy] = useState(false);
 
   const maxScrollRef = useRef(0);
   const accumulatedSecRef = useRef(0);
 
   useEffect(() => {
+    window.localStorage.setItem('folio-muse-font-size', fontSize);
+  }, [fontSize]);
+
+  useEffect(() => {
     if (!id) return;
     setLoading(true);
     setError(null);
+    setExpandedEvidence({});
     window.scrollTo({ top: 0 });
     api
       .getArticle(id)
@@ -59,7 +204,7 @@ export const ArticlePage: React.FC = () => {
     };
   }, [id]);
 
-  // 顶部细阅读进度条 + 弱信号有效阅读时长记录（仅统计可见标签页）
+  // 阅读进度条 + 底部悬浮条显现 + 弱信号阅读时长记录
   useEffect(() => {
     if (!id) return;
     maxScrollRef.current = 0;
@@ -70,13 +215,13 @@ export const ArticlePage: React.FC = () => {
       const scrollable = Math.max(1, doc.scrollHeight - window.innerHeight);
       const ratio = Math.min(1, Math.max(0, window.scrollY / scrollable));
       setReadProgress(Math.round(ratio * 100));
+      setShowFloatingDock(window.scrollY > 280);
       if (ratio > maxScrollRef.current) {
         maxScrollRef.current = ratio;
       }
     };
 
     window.addEventListener('scroll', onScroll, { passive: true });
-
     const interval = window.setInterval(() => {
       if (document.visibilityState === 'visible') {
         accumulatedSecRef.current += 5;
@@ -106,9 +251,27 @@ export const ArticlePage: React.FC = () => {
       setCopiedUrl(true);
       window.setTimeout(() => setCopiedUrl(false), 2400);
     } catch {
-      // 降级忽略
+      // ignore
     }
   };
+
+  const handleQuickDockFeedback = async (action: 'like' | 'dislike' | 'bookmark') => {
+    if (!detail || dockFeedbackBusy) return;
+    setDockFeedbackBusy(true);
+    try {
+      const res = await api.submitFeedback({
+        articleId: detail.article.id,
+        action,
+        scope: 'article'
+      });
+      setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...res.userState } } : prev));
+    } finally {
+      setDockFeedbackBusy(false);
+    }
+  };
+
+  const keyMetrics = useMemo(() => (detail ? deriveKeyMetrics(detail.article) : []), [detail]);
+  const featuredQuote = useMemo(() => (detail ? pickFeaturedQuote(detail.article) : null), [detail]);
 
   if (loading) {
     return (
@@ -134,19 +297,40 @@ export const ArticlePage: React.FC = () => {
   const maxChartVal =
     sec.deepHighlights.chart?.data.reduce((m, d) => Math.max(m, Math.abs(d.value)), 0) || 1;
 
+  // 若文章未手工带图表，自动构建「专题多维评估信息图」，确保每篇文章中后段都有清晰视觉信息图
+  const autoProfileMetrics = [
+    {
+      label: '原始信源可靠度',
+      value: Math.round(
+        article.sources.reduce((a, s) => a + s.reliabilityScore, 0) / Math.max(1, article.sources.length)
+      ),
+      unit: '分'
+    },
+    { label: '深度分析完整度', value: article.qualityScore, unit: '分' },
+    { label: '话题视角新颖度', value: article.noveltyHint ?? 82, unit: '分' },
+    { label: '与你的兴趣契合度', value: Math.round(recommendation?.scoreBreakdown.interestMatch ?? 76), unit: '分' }
+  ];
+
   const tocItems = [
     { href: '#section-facts', label: '02 到底发生了什么' },
     { href: '#section-timeline', label: '03 完整来龙去脉' },
     { href: '#section-causes', label: '04 深层原因' },
-    { href: '#section-perspectives', label: '05 多方观点' },
-    { href: '#section-highlights', label: '06 深度盘点' },
-    { href: '#section-impacts', label: '07 影响分析' },
-    { href: '#section-outlook', label: '08 未来展望' },
+    { href: '#section-perspectives', label: '05 立场交锋擂台' },
+    { href: '#section-highlights', label: '06 深度盘点与图表' },
+    { href: '#section-impacts', label: '07 影响分析与你何干' },
+    { href: '#section-outlook', label: '08 未来展望与概率' },
     { href: '#section-sources', label: '09 信息来源' }
   ];
 
+  const cycleFontSize = (dir: 1 | -1) => {
+    const order: Array<'sm' | 'md' | 'lg'> = ['sm', 'md', 'lg'];
+    const idx = order.indexOf(fontSize);
+    const next = order[Math.max(0, Math.min(order.length - 1, idx + dir))];
+    setFontSize(next);
+  };
+
   return (
-    <article>
+    <article style={{ paddingBottom: '4.5rem' }}>
       <div className="reading-progress-bar" style={{ width: `${readProgress}%` }} />
 
       {/* 顶部返回与分享栏 */}
@@ -166,9 +350,22 @@ export const ArticlePage: React.FC = () => {
         </Link>
 
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn-subtle btn-sm"
+            onClick={() =>
+              setQuoteCardTarget({
+                text: featuredQuote?.text || article.whatsappHook || article.summary,
+                source: featuredQuote?.holder
+              })
+            }
+          >
+            <Sparkles size={13} />
+            生成杂志分享卡片
+          </button>
           <button type="button" className="btn btn-subtle btn-sm" onClick={() => void handleCopyShareUrl()}>
             {copiedUrl ? <Check size={13} /> : <Copy size={13} />}
-            {copiedUrl ? '已复制专题链接' : '复制可分享链接'}
+            {copiedUrl ? '已复制链接' : '复制链接'}
           </button>
           <a
             href={`https://wa.me/?text=${encodeURIComponent(`【${article.topic}】${article.title}\n${article.whatsappHook || article.summary}\n${window.location.href}`)}`}
@@ -177,13 +374,13 @@ export const ArticlePage: React.FC = () => {
             className="btn btn-subtle btn-sm"
           >
             <Share2 size={13} />
-            分享到 WhatsApp
+            发到 WhatsApp
           </a>
         </div>
       </div>
 
       {/* 1. 专题封面 */}
-      <header className="article-hero">
+      <header className="article-hero" style={{ paddingBottom: '1.4rem' }}>
         <div className="article-hero-meta">
           <span className="kicker">{article.topic}</span>
           {recommendation && (
@@ -192,55 +389,19 @@ export const ArticlePage: React.FC = () => {
           <span className="meta-inline">
             <span>{article.date}</span>
             <span>·</span>
-            <span>约 {article.readingTimeMinutes} 分钟深度阅读</span>
-            <span>·</span>
-            <span>{article.sources.length} 个核验信源</span>
+            <span>速览 2 分钟 / 深读 {article.readingTimeMinutes} 分钟</span>
           </span>
           {article.isDemo && <span className="demo-ribbon">演示专题 · Demo</span>}
         </div>
 
         <h1 className="article-hero-title">{article.title}</h1>
         {article.subtitle && <p className="article-hero-subtitle">{article.subtitle}</p>}
-
-        {/* 核心摘要与推荐语 */}
-        <div
-          style={{
-            maxWidth: '720px',
-            margin: '0 auto',
-            textAlign: 'left',
-            padding: '1.15rem 1.4rem',
-            background: 'var(--bg-surface)',
-            border: '1px solid var(--border-hairline)',
-            borderTop: '2px solid var(--accent-primary)'
-          }}
-        >
-          <div className="kicker" style={{ marginBottom: '0.45rem' }}>
-            01 核心摘要
-          </div>
-          <p style={{ margin: 0, fontSize: '0.98rem', lineHeight: 1.8, color: 'var(--ink-primary)' }}>
-            {article.summary}
-          </p>
-          {recommendation && (
-            <div
-              style={{
-                marginTop: '0.75rem',
-                paddingTop: '0.65rem',
-                borderTop: '1px solid var(--border-hairline)',
-                fontFamily: 'var(--font-ui)',
-                fontSize: '0.8rem',
-                color: 'var(--ink-muted)'
-              }}
-            >
-              <strong style={{ color: 'var(--accent-primary)' }}>为什么出现在你的晨刊：</strong>
-              {recommendation.recommendationReason}
-            </div>
-          )}
-        </div>
       </header>
 
-      <figure className="article-cover-figure">
+      {/* 大幅杂志封面摄影 */}
+      <figure className="article-cover-figure" style={{ marginBottom: '1.6rem' }}>
         <div className="editorial-photo-frame">
-          <img src={resolveAssetUrl(article.coverImage)} alt={article.title} className="editorial-photo" />
+          <EditorialImage src={article.coverImage} alt={article.title} topic={article.topic} />
         </div>
         {(article.coverCaption || article.coverCredit) && (
           <figcaption className="article-cover-caption">
@@ -250,423 +411,887 @@ export const ArticlePage: React.FC = () => {
         )}
       </figure>
 
-      {/* 左侧目录 + 右侧九章深度正文 */}
-      <div className="article-layout-grid">
-        <aside className="article-toc" aria-label="专题目录">
-          <p className="article-toc-title">专题结构导航</p>
-          <ul>
-            {tocItems.map((item) => (
-              <li key={item.href}>
-                <a href={item.href}>{item.label}</a>
-              </li>
-            ))}
-          </ul>
-
-          <div
-            style={{
-              marginTop: '1.5rem',
-              paddingTop: '1rem',
-              borderTop: '1px solid var(--border-hairline)',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: '0.45rem'
-            }}
-          >
-            <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>信息分层图例</span>
-            <div>
-              <span className="epistemic-pill fact">已证实事实</span>
-            </div>
-            <div>
-              <span className="epistemic-pill analysis">分析观点</span>
-            </div>
-            <div>
-              <span className="epistemic-pill prediction">预测展望</span>
-            </div>
+      {/* 阅读减负控制条：2 分钟精华速览 vs 完整九章深读 + 字号调节 */}
+      <div className="article-mode-bar">
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.7rem', flexWrap: 'wrap' }}>
+          <div className="mode-segmented" role="tablist" aria-label="切换阅读深度模式">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={readMode === 'skim'}
+              className={`mode-seg-btn ${readMode === 'skim' ? 'active' : ''}`}
+              onClick={() => setReadMode('skim')}
+            >
+              <Zap size={13} />
+              2 分钟精华速览
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={readMode === 'full'}
+              className={`mode-seg-btn ${readMode === 'full' ? 'active' : ''}`}
+              onClick={() => setReadMode('full')}
+            >
+              <BookOpen size={13} />
+              完整九章深读
+            </button>
           </div>
-        </aside>
+          <span style={{ fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+            {readMode === 'skim'
+              ? '已浓缩为 4 张视觉重点卡，通勤随时抓精华'
+              : '已开启重点词自动高亮与视觉节奏编排'}
+          </span>
+        </div>
 
-        <div className="article-body">
-          {/* 2. 到底发生了什么 */}
-          <section id="section-facts" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">02</span>
-                到底发生了什么
-              </h2>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+          <span style={{ fontSize: '0.76rem', color: 'var(--ink-muted)' }}>字号</span>
+          <button
+            type="button"
+            className={`fb-pill ${fontSize === 'sm' ? 'active-bookmark' : ''}`}
+            onClick={() => setFontSize('sm')}
+          >
+            紧凑
+          </button>
+          <button
+            type="button"
+            className={`fb-pill ${fontSize === 'md' ? 'active-bookmark' : ''}`}
+            onClick={() => setFontSize('md')}
+          >
+            标准
+          </button>
+          <button
+            type="button"
+            className={`fb-pill ${fontSize === 'lg' ? 'active-bookmark' : ''}`}
+            onClick={() => setFontSize('lg')}
+          >
+            舒适大字
+          </button>
+        </div>
+      </div>
+
+      {/* 30 秒看懂全局：三大视觉高亮指标卡（立刻建立视觉锚点，不再一进来就撞上文字墙！） */}
+      <section className="metrics-strip" aria-label="30秒关键看点">
+        {keyMetrics.map((m, idx) => (
+          <div key={idx} className="metric-card">
+            <div className="kicker" style={{ fontSize: '0.68rem' }}>
+              KEY SIGNAL 0{idx + 1}
+            </div>
+            <div className="metric-value">{m.value}</div>
+            <div className="metric-label">{m.label}</div>
+            <div className="metric-sub">{m.sub}</div>
+          </div>
+        ))}
+      </section>
+
+      {/* ========================= 模式 A：2 分钟精华速览 ========================= */}
+      {readMode === 'skim' ? (
+        <div className="skim-mode-container">
+          <section className="skim-card" style={{ borderTop: '3px solid var(--accent-primary)' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <span className="kicker">01 一句话看懂发生了什么</span>
               <span className="epistemic-pill fact">已证实事实</span>
             </div>
-            <p className="drop-cap" style={{ marginTop: 0 }}>
-              {sec.whatHappened.lead}
+            <p style={{ margin: '0 0 1rem', fontSize: '1.08rem', fontWeight: 600, lineHeight: 1.7 }}>
+              {renderScannableText(article.whatsappHook || article.summary)}
             </p>
-            <ul className="key-facts-list">
+            <div className="facts-card-grid" style={{ marginTop: 0 }}>
               {sec.whatHappened.keyFacts.map((fact, idx) => (
-                <li key={idx}>{fact}</li>
+                <div key={idx} className="fact-numbered-card">
+                  <span className="fact-big-num">0{idx + 1}</span>
+                  <div style={{ fontSize: '0.94rem', lineHeight: 1.68 }}>{renderScannableText(fact)}</div>
+                </div>
               ))}
-            </ul>
+            </div>
           </section>
 
-          {/* 3. 完整来龙去脉（时间线） */}
-          <section id="section-timeline" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">03</span>
-                完整来龙去脉
-              </h2>
-              <span className="epistemic-pill fact">历史脉络与关键转折</span>
+          <section className="skim-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <span className="kicker">02 一眼看清各方核心分歧</span>
+              <span className="epistemic-pill analysis">立场交锋</span>
             </div>
-            <div className="editorial-timeline">
-              {sec.timeline.map((node, idx) => {
-                const ep = node.epistemic ? EPISTEMIC_META[node.epistemic] : null;
-                return (
-                  <div key={idx} className={`timeline-node ${node.significance || ''}`}>
-                    <span className="timeline-dot" aria-hidden="true" />
-                    <div className="timeline-date">
-                      <span>{node.date}</span>
-                      {node.significance === 'turning_point' && (
-                        <span className="bucket-badge">关键转折</span>
-                      )}
-                      {ep && <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>}
+            <div className="vs-arena-grid">
+              {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => (
+                <React.Fragment key={idx}>
+                  {idx === 1 && (
+                    <div className="vs-badge-col">
+                      <span className="vs-circle">VS</span>
                     </div>
-                    <h3 className="timeline-title">{node.title}</h3>
-                    <p className="timeline-desc">{node.description}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 4. 深层原因 */}
-          <section id="section-causes" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">04</span>
-                深层原因
-              </h2>
-              <span className="epistemic-pill analysis">分析观点 · 动机与利益关系</span>
-            </div>
-            <div className="causes-stack">
-              {sec.deepCauses.map((cause, idx) => {
-                const ep = cause.epistemic ? EPISTEMIC_META[cause.epistemic] : EPISTEMIC_META.analysis;
-                return (
-                  <div key={idx} className="cause-block">
-                    <div className="cause-head">
-                      <h4>{cause.factor}</h4>
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                        {cause.stakeholder && (
-                          <span className="stakeholder-label">相关方：{cause.stakeholder}</span>
-                        )}
-                        <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>
+                  )}
+                  <div className={`arena-side ${idx === 0 ? 'side-a' : 'side-b'}`}>
+                    <div className="kicker">{vp.stance}</div>
+                    {vp.quote && (
+                      <div style={{ fontFamily: 'var(--font-display)', fontSize: '1.04rem', fontWeight: 600, lineHeight: 1.45 }}>
+                        {vp.quote}
                       </div>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--ink-secondary)' }}>
-                      {cause.explanation}
+                    )}
+                    <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--ink-secondary)' }}>
+                      {renderScannableText(vp.argument)}
                     </p>
                   </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* 5. 多方观点 */}
-          <section id="section-perspectives" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">05</span>
-                多方观点与争议
-              </h2>
-              <span className="epistemic-pill analysis">立场对照与证据</span>
-            </div>
-            <div className="controversy-lead">
-              <strong>核心争议：</strong>
-              {sec.perspectives.controversySummary}
-            </div>
-            <div className="perspectives-grid">
-              {sec.perspectives.viewpoints.map((vp, idx) => (
-                <div key={idx} className="perspective-col">
-                  <div className="kicker">{vp.stance}</div>
-                  <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                    代表群体：{vp.holder}
-                  </div>
-                  <p style={{ margin: 0, fontSize: '0.95rem' }}>{vp.argument}</p>
-                  <p style={{ margin: 0, fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
-                    <strong>支撑证据：</strong>
-                    {vp.evidence}
-                  </p>
-                  {vp.quote && <blockquote className="editorial-quote">{vp.quote}</blockquote>}
-                </div>
+                </React.Fragment>
               ))}
             </div>
           </section>
 
-          {/* 6. 深度盘点（细节洞察 + 内置数据图表） */}
-          <section id="section-highlights" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">06</span>
-                深度盘点
-              </h2>
-              <span className="epistemic-pill analysis">容易忽略的关键细节</span>
+          <section className="skim-card">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.75rem', flexWrap: 'wrap', gap: '0.5rem' }}>
+              <span className="kicker">03 这件事与你何干 · 接下来最可能发生什么</span>
+              <span className="epistemic-pill prediction">行动参考与展望</span>
             </div>
-            <div className="causes-stack">
-              {sec.deepHighlights.items.map((item, idx) => {
-                const ep = item.epistemic ? EPISTEMIC_META[item.epistemic] : EPISTEMIC_META.analysis;
-                return (
-                  <div key={idx} className="cause-block">
-                    <div className="cause-head">
-                      <h4>{item.title}</h4>
-                      <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>
-                    </div>
-                    <p style={{ margin: 0, fontSize: '0.96rem', color: 'var(--ink-secondary)' }}>
-                      {item.detail}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-
-            {sec.deepHighlights.chart && (
-              <div className="article-chart-box">
-                <div className="kicker">DATA VISUALIZATION · 数据对照</div>
-                <h4 style={{ margin: '0.35rem 0 0.25rem', fontFamily: 'var(--font-display)', fontSize: '1.16rem' }}>
-                  {sec.deepHighlights.chart.title}
-                </h4>
-                {sec.deepHighlights.chart.subtitle && (
-                  <p style={{ margin: '0 0 1rem', fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                    {sec.deepHighlights.chart.subtitle}
-                  </p>
-                )}
-                {sec.deepHighlights.chart.data.map((pt) => (
-                  <div key={pt.label} className="chart-row">
-                    <span style={{ color: 'var(--ink-primary)' }}>{pt.label}</span>
-                    <div className="chart-bar-bg">
-                      <div
-                        className="chart-bar-fg"
-                        style={{ width: `${Math.max(4, (Math.abs(pt.value) / maxChartVal) * 100)}%` }}
-                      />
-                    </div>
-                    <strong style={{ fontFamily: 'var(--font-mono-base)', color: 'var(--accent-primary)' }}>
-                      {pt.value}
-                      {pt.unit || ''}
-                    </strong>
-                  </div>
-                ))}
-                {sec.deepHighlights.chart.sourceNote && (
-                  <p style={{ margin: '0.9rem 0 0', fontFamily: 'var(--font-ui)', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-                    {sec.deepHighlights.chart.sourceNote}
-                  </p>
-                )}
+            <div className="impact-you-card" style={{ marginTop: 0, marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', fontFamily: 'var(--font-ui)', fontWeight: 700, color: 'var(--accent-primary)', marginBottom: '0.35rem' }}>
+                <UserCheck size={16} />
+                对普通人的直接影响
               </div>
-            )}
-          </section>
-
-          {/* 7. 影响分析 */}
-          <section id="section-impacts" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">07</span>
-                影响分析
-              </h2>
-              <span className="epistemic-pill analysis">分析观点</span>
+              <p style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.75 }}>
+                {renderScannableText(sec.impacts.individuals)}
+              </p>
             </div>
-            <div className="impacts-triptych">
-              <div className="impact-pane">
-                <h4>对行业的影响</h4>
-                <p>{sec.impacts.industry}</p>
-              </div>
-              <div className="impact-pane">
-                <h4>对社会的影响</h4>
-                <p>{sec.impacts.society}</p>
-              </div>
-              <div className="impact-pane">
-                <h4>对普通人的影响</h4>
-                <p>{sec.impacts.individuals}</p>
-              </div>
-            </div>
-          </section>
-
-          {/* 8. 未来展望 */}
-          <section id="section-outlook" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">08</span>
-                未来展望与不确定性
-              </h2>
-              <span className="epistemic-pill prediction">预测展望</span>
-            </div>
-            {sec.futureOutlook.scenarios.map((sc, idx) => (
-              <div key={idx} className="scenario-card">
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.8rem', flexWrap: 'wrap', marginBottom: '0.45rem' }}>
-                  <h4 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.12rem' }}>
-                    {sc.scenario}
-                  </h4>
-                  <div style={{ display: 'flex', gap: '0.45rem', fontFamily: 'var(--font-ui)', fontSize: '0.75rem' }}>
-                    <span className="bucket-badge">时间窗：{sc.timeframe}</span>
-                    <span className="epistemic-pill prediction">可能性：{sc.likelihood}</span>
-                  </div>
+            {sec.futureOutlook.scenarios[0] && (
+              <div style={{ padding: '0.95rem 1.1rem', border: '1px solid var(--border-hairline)', background: 'var(--bg-page)' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: '0.5rem', flexWrap: 'wrap' }}>
+                  <strong>{sec.futureOutlook.scenarios[0].scenario}</strong>
+                  <span className="epistemic-pill prediction">
+                    {sec.futureOutlook.scenarios[0].timeframe} · 可能性{sec.futureOutlook.scenarios[0].likelihood}
+                  </span>
                 </div>
-                <p style={{ margin: '0 0 0.5rem', fontSize: '0.95rem', color: 'var(--ink-secondary)' }}>
-                  {sc.description}
-                </p>
-                <p style={{ margin: 0, fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
-                  <strong>关键变数：</strong>
-                  {sc.uncertainties}
+                <p style={{ margin: '0.45rem 0 0', fontSize: '0.9rem', color: 'var(--ink-secondary)' }}>
+                  {renderScannableText(sec.futureOutlook.scenarios[0].description)}
                 </p>
               </div>
-            ))}
-
-            {sec.futureOutlook.keyUncertainties.length > 0 && (
-              <div className="cause-block" style={{ marginTop: '1rem' }}>
-                <div className="kicker" style={{ marginBottom: '0.45rem' }}>
-                  仍待观察的不确定性
-                </div>
-                <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.93rem', color: 'var(--ink-secondary)' }}>
-                  {sec.futureOutlook.keyUncertainties.map((u, idx) => (
-                    <li key={idx} style={{ marginBottom: '0.3rem' }}>
-                      {u}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            {sec.evidenceBoundaryNote && (
-              <div className="boundary-callout">
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--ink-primary)' }}>
-                  <Info size={14} />
-                  信息边界与客观说明
-                </div>
-                {sec.evidenceBoundaryNote}
-              </div>
             )}
           </section>
 
-          {/* 9. 信息来源 */}
-          <section id="section-sources" className="article-chapter">
-            <div className="chapter-header">
-              <h2 className="chapter-title">
-                <span className="chapter-num">09</span>
-                信息来源与核验参考
-              </h2>
-              <span className="epistemic-pill fact">可点击原始资料</span>
-            </div>
-            <ul className="sources-list">
-              {article.sources.map((src, idx) => (
-                <li key={idx} className="source-item">
-                  <div>
-                    <a href={src.url} target="_blank" rel="noreferrer" className="source-link">
-                      {src.title}
-                      <ArrowUpRight size={14} style={{ display: 'inline', marginLeft: '0.25rem' }} />
-                    </a>
-                    <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: '0.2rem' }}>
-                      {src.publisher} · {SOURCE_TYPE_LABELS[src.type] || src.type}
-                      {src.note ? ` · ${src.note}` : ''}
-                    </div>
-                  </div>
-                  <span className="bucket-badge">来源可靠度 {src.reliabilityScore}/100</span>
+          <div style={{ textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+            <button type="button" className="btn btn-primary" onClick={() => setReadMode('full')}>
+              <BookOpen size={15} />
+              展开完整九章与时间线深读
+            </button>
+            <Link to="/" className="btn btn-subtle">
+              返回今日精选看下一篇
+            </Link>
+          </div>
+        </div>
+      ) : (
+        /* ========================= 模式 B：视觉重塑版完整九章深读 ========================= */
+        <div className="article-layout-grid">
+          <aside className="article-toc" aria-label="专题目录">
+            <p className="article-toc-title">专题结构导航</p>
+            <ul>
+              {tocItems.map((item) => (
+                <li key={item.href}>
+                  <a href={item.href}>{item.label}</a>
                 </li>
               ))}
             </ul>
-          </section>
 
-          {/* 文末反馈操作与「探索相关主题」交互区 */}
-          <section className="article-chapter">
-            <div className="panel-block" style={{ marginBottom: 0 }}>
-              <div className="kicker" style={{ marginBottom: '0.45rem' }}>
-                READER FEEDBACK · 训练你的私人编辑部
+            <div
+              style={{
+                marginTop: '1.35rem',
+                paddingTop: '0.95rem',
+                borderTop: '1px solid var(--border-hairline)',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: '0.45rem'
+              }}
+            >
+              <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>信息分层图例</span>
+              <div>
+                <span className="epistemic-pill fact">已证实事实</span>
               </div>
-              <p className="panel-desc">
-                你的每一次点赞、点踩与收藏都将持续微调明日精选的排序与跨领域探索方向，随时可撤销。
+              <div>
+                <span className="epistemic-pill analysis">分析观点</span>
+              </div>
+              <div>
+                <span className="epistemic-pill prediction">预测展望</span>
+              </div>
+            </div>
+
+            {recommendation && (
+              <div
+                style={{
+                  marginTop: '1.35rem',
+                  padding: '0.85rem',
+                  background: 'var(--bg-surface)',
+                  border: '1px solid var(--border-hairline)',
+                  fontSize: '0.75rem',
+                  lineHeight: 1.55,
+                  color: 'var(--ink-secondary)'
+                }}
+              >
+                <div style={{ fontWeight: 600, color: 'var(--accent-primary)', marginBottom: '0.25rem' }}>
+                  推荐理由
+                </div>
+                {recommendation.recommendationReason}
+              </div>
+            )}
+          </aside>
+
+          <div className={`article-body font-${fontSize}`}>
+            {/* 01 核心摘要提要 */}
+            <div
+              style={{
+                padding: '1.15rem 1.35rem',
+                background: 'var(--bg-surface)',
+                border: '1px solid var(--border-hairline)',
+                borderLeft: '3px solid var(--accent-secondary)',
+                marginBottom: '1.8rem'
+              }}
+            >
+              <div className="kicker" style={{ marginBottom: '0.35rem' }}>
+                01 编辑部导读 · 一句话抓住脉络
+              </div>
+              <p style={{ margin: 0, fontSize: '0.98em', lineHeight: 1.78 }}>
+                {renderScannableText(article.summary)}
               </p>
+            </div>
 
-              <FeedbackActions
-                articleId={article.id}
-                topic={article.topic}
-                initialState={userState}
-                recommendation={recommendation}
-                onStateChange={(next) =>
-                  setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...next } } : prev))
-                }
-              />
+            {/* 02 到底发生了什么（编号大字卡片，一眼抓重点） */}
+            <section id="section-facts" className="article-chapter" style={{ paddingTop: 0, borderTop: 'none' }}>
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">02</span>
+                  到底发生了什么
+                </h2>
+                <span className="epistemic-pill fact">已证实事实</span>
+              </div>
+              <p className="drop-cap" style={{ marginTop: 0 }}>
+                {renderScannableText(sec.whatHappened.lead)}
+              </p>
+              <div className="facts-card-grid">
+                {sec.whatHappened.keyFacts.map((fact, idx) => (
+                  <div key={idx} className="fact-numbered-card">
+                    <span className="fact-big-num">0{idx + 1}</span>
+                    <div style={{ fontSize: '0.95em', lineHeight: 1.72 }}>
+                      {renderScannableText(fact)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </section>
 
-              <div style={{ marginTop: '1.15rem', paddingTop: '1rem', borderTop: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.7rem' }}>
-                <button
-                  type="button"
-                  className="btn btn-subtle btn-sm"
-                  onClick={() => setShowExplore((v) => !v)}
-                >
-                  <Compass size={14} />
-                  {showExplore ? '收起相关跨界主题' : '探索相关主题与延伸阅读'}
-                </button>
-                <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
-                  标签：{article.tags.join(' / ')}
-                </span>
+            {/* 03 完整来龙去脉（阶梯高对比时间轴，凸显转折点） */}
+            <section id="section-timeline" className="article-chapter">
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">03</span>
+                  完整来龙去脉
+                </h2>
+                <span className="epistemic-pill fact">历史脉络与关键转折</span>
+              </div>
+              <div className="editorial-timeline">
+                {sec.timeline.map((node, idx) => {
+                  const ep = node.epistemic ? EPISTEMIC_META[node.epistemic] : null;
+                  const isTurn = node.significance === 'turning_point';
+                  return (
+                    <div
+                      key={idx}
+                      className={`timeline-node ${node.significance || ''}`}
+                      style={
+                        isTurn
+                          ? {
+                              padding: '0.95rem 1.1rem',
+                              background: 'var(--bg-accent-soft)',
+                              border: '1px solid var(--accent-secondary)',
+                              borderRadius: 'var(--radius-sm)'
+                            }
+                          : undefined
+                      }
+                    >
+                      <span className="timeline-dot" aria-hidden="true" />
+                      <div className="timeline-date" style={{ flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '0.9rem' }}>{node.date}</strong>
+                        {node.significance && (
+                          <span className={`bucket-badge ${isTurn ? 'adjacent' : ''}`}>
+                            {SIGNIFICANCE_LABELS[node.significance] || node.significance}
+                          </span>
+                        )}
+                        {ep && <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>}
+                      </div>
+                      <h3 className="timeline-title">{node.title}</h3>
+                      <p className="timeline-desc">{renderScannableText(node.description)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 04 深层原因（结构化驱动因子卡） */}
+            <section id="section-causes" className="article-chapter">
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">04</span>
+                  深层原因：谁在推动？利益在哪？
+                </h2>
+                <span className="epistemic-pill analysis">分析观点</span>
+              </div>
+              <div className="causes-stack">
+                {sec.deepCauses.map((cause, idx) => {
+                  const ep = cause.epistemic ? EPISTEMIC_META[cause.epistemic] : EPISTEMIC_META.analysis;
+                  return (
+                    <div key={idx} className="cause-block">
+                      <div className="cause-head">
+                        <div style={{ display: 'flex', alignItems: 'baseline', gap: '0.55rem' }}>
+                          <span style={{ fontFamily: 'var(--font-mono-base)', fontSize: '0.78rem', color: 'var(--accent-secondary)' }}>
+                            FACTOR 0{idx + 1}
+                          </span>
+                          <h4>{cause.factor}</h4>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                          {cause.stakeholder && (
+                            <span className="bucket-badge">关键方：{cause.stakeholder}</span>
+                          )}
+                          <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>
+                        </div>
+                      </div>
+                      <p style={{ margin: 0, fontSize: '0.95em', color: 'var(--ink-secondary)' }}>
+                        {renderScannableText(cause.explanation)}
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* ✨ 杂志中场视觉呼吸断点（超大号跨页金句 + 一键生成分享卡片） */}
+            {featuredQuote && (
+              <aside className="editorial-interlude" aria-label="专题核心金句">
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                  <span className="kicker">EDITORIAL PULL-QUOTE · 一句点破</span>
+                  <button
+                    type="button"
+                    className="btn btn-subtle btn-sm"
+                    onClick={() =>
+                      setQuoteCardTarget({
+                        text: featuredQuote.text,
+                        source: `${featuredQuote.stance} · ${featuredQuote.holder}`
+                      })
+                    }
+                  >
+                    <Sparkles size={12} />
+                    做成杂志分享卡片
+                  </button>
+                </div>
+                <blockquote className="editorial-interlude-quote">{featuredQuote.text}</blockquote>
+                <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                  —— {featuredQuote.stance} · {featuredQuote.holder}
+                </div>
+              </aside>
+            )}
+
+            {/* 05 立场交锋擂台 VS Arena（金句置顶 + 支撑证据按需展开，减少视觉压力） */}
+            <section id="section-perspectives" className="article-chapter" style={{ borderTop: 'none', paddingTop: '0.6rem' }}>
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">05</span>
+                  多方观点：正反交锋擂台
+                </h2>
+                <span className="epistemic-pill analysis">立场对照与证据</span>
+              </div>
+              <div className="controversy-lead">
+                <strong>一句话看争议：</strong>
+                {renderScannableText(sec.perspectives.controversySummary)}
               </div>
 
-              {showExplore && (
-                <div style={{ marginTop: '1.2rem' }}>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem', marginBottom: '1.2rem' }}>
-                    {related.relatedTopics.map((rt) => (
-                      <Link
-                        key={rt.topic}
-                        to={`/?topic=${encodeURIComponent(rt.topic)}`}
-                        style={{
-                          padding: '0.85rem 1rem',
-                          border: '1px solid var(--border-hairline)',
-                          background: 'var(--bg-page)',
-                          display: 'block'
-                        }}
-                      >
-                        <div className="kicker">{rt.topic}</div>
-                        {rt.bridgeName && (
-                          <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', fontWeight: 600, marginTop: '0.2rem' }}>
-                            跨界线索：{rt.bridgeName}
-                          </div>
+              <div className="vs-arena-grid">
+                {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => {
+                  const isOpen = Boolean(expandedEvidence[idx]);
+                  return (
+                    <React.Fragment key={idx}>
+                      {idx === 1 && (
+                        <div className="vs-badge-col">
+                          <span className="vs-circle">VS</span>
+                        </div>
+                      )}
+                      <div className={`arena-side ${idx === 0 ? 'side-a' : 'side-b'}`}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.4rem' }}>
+                          <span className="kicker">{vp.stance}</span>
+                          <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.72rem', color: 'var(--ink-muted)' }}>
+                            立场 {idx === 0 ? 'A' : 'B'}
+                          </span>
+                        </div>
+                        <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                          代表群体：{vp.holder}
+                        </div>
+                        {vp.quote && (
+                          <blockquote className="editorial-quote" style={{ margin: '0.15rem 0', fontSize: '0.98rem' }}>
+                            {vp.quote}
+                          </blockquote>
                         )}
-                        <p style={{ margin: '0.35rem 0 0', fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
-                          {rt.relation}
-                        </p>
-                      </Link>
-                    ))}
-                  </div>
+                        <p style={{ margin: 0, fontSize: '0.94em' }}>{renderScannableText(vp.argument)}</p>
 
-                  {related.relatedArticles.length > 0 && (
-                    <div>
-                      <div className="kicker" style={{ marginBottom: '0.6rem' }}>
-                        推荐继续深读
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
-                        {related.relatedArticles.map((ra) => (
-                          <Link
-                            key={ra.id}
-                            to={`/article/${ra.id}`}
+                        <button
+                          type="button"
+                          className="btn btn-ghost btn-sm"
+                          style={{ alignSelf: 'flex-start', paddingLeft: 0, fontSize: '0.78rem', color: 'var(--accent-primary)' }}
+                          onClick={() =>
+                            setExpandedEvidence((prev) => ({ ...prev, [idx]: !prev[idx] }))
+                          }
+                        >
+                          {isOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+                          {isOpen ? '收起支撑证据' : '展开该立场支撑证据'}
+                        </button>
+                        {isOpen && (
+                          <div
                             style={{
-                              padding: '0.7rem 0.9rem',
-                              border: '1px solid var(--border-hairline)',
+                              padding: '0.7rem 0.85rem',
                               background: 'var(--bg-page)',
-                              display: 'flex',
-                              justifyContent: 'space-between',
-                              alignItems: 'center',
-                              gap: '0.8rem'
+                              border: '1px solid var(--border-hairline)',
+                              fontFamily: 'var(--font-ui)',
+                              fontSize: '0.82rem',
+                              lineHeight: 1.6,
+                              color: 'var(--ink-secondary)'
                             }}
                           >
-                            <div>
-                              <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.75rem', color: 'var(--accent-primary)', marginRight: '0.5rem' }}>
-                                [{ra.topic}]
-                              </span>
-                              <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>{ra.title}</span>
-                            </div>
-                            <ArrowUpRight size={15} />
-                          </Link>
-                        ))}
+                            <strong>核心证据：</strong>
+                            {renderScannableText(vp.evidence)}
+                          </div>
+                        )}
+                      </div>
+                    </React.Fragment>
+                  );
+                })}
+              </div>
+            </section>
+
+            {/* 06 深度盘点 & 专属视觉信息图（保证每篇文章都有图表视觉节奏！） */}
+            <section id="section-highlights" className="article-chapter">
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">06</span>
+                  深度盘点：容易忽略的反直觉细节
+                </h2>
+                <span className="epistemic-pill analysis">关键洞察</span>
+              </div>
+
+              <div className="facts-card-grid" style={{ marginTop: 0 }}>
+                {sec.deepHighlights.items.map((item, idx) => {
+                  const ep = item.epistemic ? EPISTEMIC_META[item.epistemic] : EPISTEMIC_META.analysis;
+                  return (
+                    <div key={idx} className="fact-numbered-card" style={{ borderLeftColor: 'var(--accent-secondary)' }}>
+                      <span className="fact-big-num">#{idx + 1}</span>
+                      <div>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.35rem' }}>
+                          <h4 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.14rem' }}>
+                            {item.title}
+                          </h4>
+                          <span className={`epistemic-pill ${ep.className}`}>{ep.label}</span>
+                        </div>
+                        <p style={{ margin: 0, fontSize: '0.94em', color: 'var(--ink-secondary)' }}>
+                          {renderScannableText(item.detail)}
+                        </p>
                       </div>
                     </div>
+                  );
+                })}
+              </div>
+
+              {sec.deepHighlights.chart ? (
+                <div className="article-chart-box">
+                  <div className="kicker">DATA VISUALIZATION · 一图看懂核心差距</div>
+                  <h4 style={{ margin: '0.35rem 0 0.25rem', fontFamily: 'var(--font-display)', fontSize: '1.18rem' }}>
+                    {sec.deepHighlights.chart.title}
+                  </h4>
+                  {sec.deepHighlights.chart.subtitle && (
+                    <p style={{ margin: '0 0 1rem', fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                      {sec.deepHighlights.chart.subtitle}
+                    </p>
+                  )}
+                  {sec.deepHighlights.chart.data.map((pt) => (
+                    <div key={pt.label} className="chart-row">
+                      <span style={{ color: 'var(--ink-primary)', fontWeight: 500 }}>{pt.label}</span>
+                      <div className="chart-bar-bg" style={{ height: '12px' }}>
+                        <div
+                          className="chart-bar-fg"
+                          style={{ width: `${Math.max(5, (Math.abs(pt.value) / maxChartVal) * 100)}%` }}
+                        />
+                      </div>
+                      <strong style={{ fontFamily: 'var(--font-mono-base)', color: 'var(--accent-primary)' }}>
+                        {pt.value}
+                        {pt.unit || ''}
+                      </strong>
+                    </div>
+                  ))}
+                  {sec.deepHighlights.chart.sourceNote && (
+                    <p style={{ margin: '0.9rem 0 0', fontFamily: 'var(--font-ui)', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                      {sec.deepHighlights.chart.sourceNote}
+                    </p>
                   )}
                 </div>
+              ) : (
+                <div className="article-chart-box">
+                  <div className="kicker">EDITORIAL SCORECARD · 本篇专题维度图谱</div>
+                  <h4 style={{ margin: '0.35rem 0 0.2rem', fontFamily: 'var(--font-display)', fontSize: '1.12rem' }}>
+                    信源可靠度、分析深度与你的兴趣契合度
+                  </h4>
+                  {autoProfileMetrics.map((pt) => (
+                    <div key={pt.label} className="chart-row">
+                      <span style={{ color: 'var(--ink-primary)' }}>{pt.label}</span>
+                      <div className="chart-bar-bg" style={{ height: '10px' }}>
+                        <div className="chart-bar-fg" style={{ width: `${Math.min(100, pt.value)}%` }} />
+                      </div>
+                      <strong style={{ fontFamily: 'var(--font-mono-base)', color: 'var(--accent-primary)' }}>
+                        {pt.value}
+                        {pt.unit}
+                      </strong>
+                    </div>
+                  ))}
+                </div>
               )}
-            </div>
-          </section>
+            </section>
+
+            {/* 07 影响分析（突出「与你何干」行动启发卡！） */}
+            <section id="section-impacts" className="article-chapter">
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">07</span>
+                  影响分析：宏观格局与「与你何干」
+                </h2>
+                <span className="epistemic-pill analysis">三层拆解</span>
+              </div>
+
+              <div className="perspectives-grid">
+                <div className="impact-pane">
+                  <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Building2 size={15} />
+                    对行业的影响
+                  </h4>
+                  <p>{renderScannableText(sec.impacts.industry)}</p>
+                </div>
+                <div className="impact-pane">
+                  <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                    <Globe2 size={15} />
+                    对社会的影响
+                  </h4>
+                  <p>{renderScannableText(sec.impacts.society)}</p>
+                </div>
+              </div>
+
+              <div className="impact-you-card">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    fontFamily: 'var(--font-ui)',
+                    fontSize: '0.86rem',
+                    fontWeight: 700,
+                    letterSpacing: '0.06em',
+                    color: 'var(--accent-primary)',
+                    marginBottom: '0.45rem'
+                  }}
+                >
+                  <UserCheck size={16} />
+                  对普通人 · 与你何干？
+                </div>
+                <p style={{ margin: 0, fontSize: '1em', lineHeight: 1.8, color: 'var(--ink-primary)' }}>
+                  {renderScannableText(sec.impacts.individuals)}
+                </p>
+              </div>
+            </section>
+
+            {/* 08 未来展望（带可视化可能性进度仪表条） */}
+            <section id="section-outlook" className="article-chapter">
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">08</span>
+                  未来展望与可能性评估
+                </h2>
+                <span className="epistemic-pill prediction">预测展望</span>
+              </div>
+              {sec.futureOutlook.scenarios.map((sc, idx) => {
+                const pct = LIKELIHOOD_PERCENT[sc.likelihood] ?? 45;
+                return (
+                  <div key={idx} className="scenario-card">
+                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '0.8rem', flexWrap: 'wrap' }}>
+                      <h4 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.14rem' }}>
+                        {sc.scenario}
+                      </h4>
+                      <div style={{ display: 'flex', gap: '0.45rem', fontFamily: 'var(--font-ui)', fontSize: '0.75rem' }}>
+                        <span className="bucket-badge">时间窗：{sc.timeframe}</span>
+                        <span className="epistemic-pill prediction">可能性：{sc.likelihood}</span>
+                      </div>
+                    </div>
+
+                    <div className="prob-meter-wrap" aria-label={`发生可能性：${sc.likelihood}`}>
+                      <div className="prob-meter-track">
+                        <div className="prob-meter-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+
+                    <p style={{ margin: '0 0 0.5rem', fontSize: '0.95em', color: 'var(--ink-secondary)' }}>
+                      {renderScannableText(sc.description)}
+                    </p>
+                    <p style={{ margin: 0, fontFamily: 'var(--font-ui)', fontSize: '0.82rem', color: 'var(--ink-muted)' }}>
+                      <strong>关键变数：</strong>
+                      {sc.uncertainties}
+                    </p>
+                  </div>
+                );
+              })}
+
+              {sec.futureOutlook.keyUncertainties.length > 0 && (
+                <div className="cause-block" style={{ marginTop: '1rem' }}>
+                  <div className="kicker" style={{ marginBottom: '0.45rem' }}>
+                    仍待观察的不确定性
+                  </div>
+                  <ul style={{ margin: 0, paddingLeft: '1.2rem', fontSize: '0.93em', color: 'var(--ink-secondary)' }}>
+                    {sec.futureOutlook.keyUncertainties.map((u, idx) => (
+                      <li key={idx} style={{ marginBottom: '0.3rem' }}>
+                        {u}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {sec.evidenceBoundaryNote && (
+                <div className="boundary-callout">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontWeight: 600, marginBottom: '0.35rem', color: 'var(--ink-primary)' }}>
+                    <Info size={14} />
+                    信息边界与客观说明
+                  </div>
+                  {sec.evidenceBoundaryNote}
+                </div>
+              )}
+            </section>
+
+            {/* 09 信息来源 */}
+            <section id="section-sources" className="article-chapter">
+              <div className="chapter-header">
+                <h2 className="chapter-title">
+                  <span className="chapter-num">09</span>
+                  信息来源与核验参考
+                </h2>
+                <span className="epistemic-pill fact">可点击原始资料</span>
+              </div>
+              <ul className="sources-list">
+                {article.sources.map((src, idx) => (
+                  <li key={idx} className="source-item">
+                    <div>
+                      <a href={src.url} target="_blank" rel="noreferrer" className="source-link">
+                        {src.title}
+                        <ArrowUpRight size={14} style={{ display: 'inline', marginLeft: '0.25rem' }} />
+                      </a>
+                      <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)', marginTop: '0.2rem' }}>
+                        {src.publisher} · {SOURCE_TYPE_LABELS[src.type] || src.type}
+                        {src.note ? ` · ${src.note}` : ''}
+                      </div>
+                    </div>
+                    <span className="bucket-badge">来源可靠度 {src.reliabilityScore}/100</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            {/* 文末完整反馈与「探索相关主题」 */}
+            <section className="article-chapter">
+              <div className="panel-block" style={{ marginBottom: 0 }}>
+                <div className="kicker" style={{ marginBottom: '0.45rem' }}>
+                  READER FEEDBACK · 训练你的私人编辑部
+                </div>
+                <p className="panel-desc">
+                  你的每一次点赞、点踩与收藏都将持续微调明日精选的排序与跨领域探索方向，随时可撤销。
+                </p>
+
+                <FeedbackActions
+                  articleId={article.id}
+                  topic={article.topic}
+                  initialState={userState}
+                  recommendation={recommendation}
+                  onStateChange={(next) =>
+                    setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...next } } : prev))
+                  }
+                />
+
+                <div style={{ marginTop: '1.15rem', paddingTop: '1rem', borderTop: '1px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.7rem' }}>
+                  <button
+                    type="button"
+                    className="btn btn-subtle btn-sm"
+                    onClick={() => setShowExplore((v) => !v)}
+                  >
+                    <Compass size={14} />
+                    {showExplore ? '收起相关跨界主题' : '探索相关主题与延伸阅读'}
+                  </button>
+                  <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.76rem', color: 'var(--ink-muted)' }}>
+                    标签：{article.tags.join(' / ')}
+                  </span>
+                </div>
+
+                {showExplore && (
+                  <div style={{ marginTop: '1.2rem' }}>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '0.8rem', marginBottom: '1.2rem' }}>
+                      {related.relatedTopics.map((rt) => (
+                        <Link
+                          key={rt.topic}
+                          to={`/?topic=${encodeURIComponent(rt.topic)}`}
+                          style={{
+                            padding: '0.85rem 1rem',
+                            border: '1px solid var(--border-hairline)',
+                            background: 'var(--bg-page)',
+                            display: 'block'
+                          }}
+                        >
+                          <div className="kicker">{rt.topic}</div>
+                          {rt.bridgeName && (
+                            <div style={{ fontFamily: 'var(--font-ui)', fontSize: '0.78rem', fontWeight: 600, marginTop: '0.2rem' }}>
+                              跨界线索：{rt.bridgeName}
+                            </div>
+                          )}
+                          <p style={{ margin: '0.35rem 0 0', fontFamily: 'var(--font-ui)', fontSize: '0.78rem', color: 'var(--ink-muted)' }}>
+                            {rt.relation}
+                          </p>
+                        </Link>
+                      ))}
+                    </div>
+
+                    {related.relatedArticles.length > 0 && (
+                      <div>
+                        <div className="kicker" style={{ marginBottom: '0.6rem' }}>
+                          推荐继续深读
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem' }}>
+                          {related.relatedArticles.map((ra) => (
+                            <Link
+                              key={ra.id}
+                              to={`/article/${ra.id}`}
+                              style={{
+                                padding: '0.7rem 0.9rem',
+                                border: '1px solid var(--border-hairline)',
+                                background: 'var(--bg-page)',
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: '0.8rem'
+                              }}
+                            >
+                              <div>
+                                <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.75rem', color: 'var(--accent-primary)', marginRight: '0.5rem' }}>
+                                  [{ra.topic}]
+                                </span>
+                                <span style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>{ra.title}</span>
+                              </div>
+                              <ArrowUpRight size={15} />
+                            </Link>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* 底部轻盈悬浮阅读控制栏（手机通勤单手神器和电脑快捷操作） */}
+      {showFloatingDock && (
+        <div className="floating-reader-dock" role="toolbar" aria-label="快捷阅读控制栏">
+          {readMode === 'full' && (
+            <>
+              <button type="button" className="dock-btn" onClick={() => setShowTocDrawer(true)}>
+                <List size={14} />
+                目录 {readProgress}%
+              </button>
+              <span className="dock-divider" />
+            </>
+          )}
+          <button
+            type="button"
+            className={`dock-btn ${readMode === 'skim' ? 'active' : ''}`}
+            onClick={() => setReadMode((m) => (m === 'full' ? 'skim' : 'full'))}
+          >
+            <Zap size={13} />
+            {readMode === 'skim' ? '切回深读' : '速览'}
+          </button>
+          <button type="button" className="dock-btn" onClick={() => cycleFontSize(-1)} title="减小字号">
+            A-
+          </button>
+          <button type="button" className="dock-btn" onClick={() => cycleFontSize(1)} title="增大字号">
+            A+
+          </button>
+          <span className="dock-divider" />
+          <button
+            type="button"
+            className={`dock-btn ${userState.liked ? 'active' : ''}`}
+            disabled={dockFeedbackBusy}
+            onClick={() => void handleQuickDockFeedback('like')}
+            title="感兴趣"
+          >
+            <ThumbsUp size={13} />
+          </button>
+          <button
+            type="button"
+            className={`dock-btn ${userState.disliked ? 'active' : ''}`}
+            disabled={dockFeedbackBusy}
+            onClick={() => void handleQuickDockFeedback('dislike')}
+            title="不感兴趣"
+          >
+            <ThumbsDown size={13} />
+          </button>
+          <button
+            type="button"
+            className={`dock-btn ${userState.bookmarked ? 'active' : ''}`}
+            disabled={dockFeedbackBusy}
+            onClick={() => void handleQuickDockFeedback('bookmark')}
+            title="收藏"
+          >
+            <Bookmark size={13} fill={userState.bookmarked ? 'currentColor' : 'none'} />
+          </button>
+        </div>
+      )}
+
+      {/* 移动端/快捷目录快跳抽屉 */}
+      {showTocDrawer && (
+        <div
+          className="mag-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-label="章节快捷目录"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setShowTocDrawer(false);
+          }}
+        >
+          <div className="mag-modal-sheet" style={{ maxWidth: '420px' }}>
+            <div className="mag-modal-header">
+              <strong style={{ fontFamily: 'var(--font-ui)', fontSize: '0.9rem' }}>
+                章节快跳（已读 {readProgress}%）
+              </strong>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setShowTocDrawer(false)}>
+                <X size={16} />
+              </button>
+            </div>
+            <div style={{ padding: '0.85rem 1.15rem 1.2rem', display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
+              {tocItems.map((it) => (
+                <a
+                  key={it.href}
+                  href={it.href}
+                  onClick={() => setShowTocDrawer(false)}
+                  style={{
+                    padding: '0.55rem 0.75rem',
+                    border: '1px solid var(--border-hairline)',
+                    background: 'var(--bg-page)',
+                    fontFamily: 'var(--font-ui)',
+                    fontSize: '0.86rem'
+                  }}
+                >
+                  {it.label}
+                </a>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 高清杂志金句分享卡片弹窗 */}
+      <QuoteCardModal
+        open={Boolean(quoteCardTarget)}
+        onClose={() => setQuoteCardTarget(null)}
+        article={article}
+        quoteText={quoteCardTarget?.text || ''}
+        quoteSource={quoteCardTarget?.source}
+      />
     </article>
   );
 };

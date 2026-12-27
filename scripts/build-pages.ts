@@ -1,7 +1,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DailyImportPayloadSchema, formatZodErrors } from '../shared/schema.js';
-import type { Article, DailyEdition } from '../shared/types.js';
+import { generateDailyRecommendations } from '../shared/recommender.js';
+import { DEFAULT_SUBSCRIBED_TOPICS } from '../shared/topics.js';
+import { buildWhatsAppDigest } from '../shared/whatsapp.js';
+import type { Article, DailyEdition, UserConfig } from '../shared/types.js';
 import { SEED_ARTICLES, SEED_BUCKET_HISTORY, SEED_EDITIONS } from '../server/data/seed-content.js';
 
 /**
@@ -142,6 +145,74 @@ function main() {
   fs.mkdirSync(publicManifestDir, { recursive: true });
   fs.writeFileSync(path.join(publicManifestDir, 'manifest.json'), JSON.stringify(manifest, null, 2), 'utf-8');
 
+  // 2.5 自动生成最新一期 WhatsApp 纯文本摘要（content/latest-whatsapp.txt）与 RSS 2.0 订阅源（content/rss.xml）
+  // 如果仓库已有 sync/profile.json，则优先按用户同步到云端的最新兴趣偏好生成排好版的摘要！
+  let syncConfig: UserConfig = {
+    activeTheme: 'vintage-editorial',
+    subscribedTopics: [...DEFAULT_SUBSCRIBED_TOPICS],
+    strategyRatio: { core: 60, adjacent: 25, novel: 15 },
+    manualTopicWeights: {},
+    hiddenTopics: [],
+    publicBaseUrl: publicSiteUrl,
+    dailyItemCount: 5,
+    whatsappStyle: 'editorial'
+  };
+  let syncFeedbacks = [];
+  let syncReadings = [];
+  const syncPath = path.join(rootDir, 'sync', 'profile.json');
+  if (fs.existsSync(syncPath)) {
+    try {
+      const snap = JSON.parse(fs.readFileSync(syncPath, 'utf-8'));
+      if (snap.config) syncConfig = { ...syncConfig, ...snap.config, publicBaseUrl: publicSiteUrl };
+      if (Array.isArray(snap.feedbacks)) syncFeedbacks = snap.feedbacks;
+      if (Array.isArray(snap.readings)) syncReadings = snap.readings;
+    } catch {
+      // 忽略损坏的同步快照，回退默认配置
+    }
+  }
+
+  const latestRec = generateDailyRecommendations({
+    targetDate: editions[0]?.date || '',
+    articles,
+    editions,
+    feedbacks: syncFeedbacks,
+    readings: syncReadings,
+    config: syncConfig,
+    bucketHistory: SEED_BUCKET_HISTORY
+  });
+  const latestDigest = buildWhatsAppDigest(latestRec, publicSiteUrl, syncConfig.whatsappStyle, false);
+
+  fs.writeFileSync(path.join(distManifestDir, 'latest-whatsapp.txt'), latestDigest.text, 'utf-8');
+  fs.writeFileSync(path.join(publicManifestDir, 'latest-whatsapp.txt'), latestDigest.text, 'utf-8');
+
+  const rssItemsXml = articles
+    .slice(0, 20)
+    .map(
+      (a) => `    <item>
+      <title>${escapeHtml(`【${a.topic}】${a.title}`)}</title>
+      <link>${escapeHtml(`${publicSiteUrl}/article/${a.id}`)}</link>
+      <guid isPermaLink="true">${escapeHtml(`${publicSiteUrl}/article/${a.id}`)}</guid>
+      <pubDate>${new Date(`${a.date}T00:00:00Z`).toUTCString()}</pubDate>
+      <description>${escapeHtml(a.whatsappHook || a.summary)}</description>
+    </item>`
+    )
+    .join('\n');
+
+  const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>晨刊 · FOLIO MUSE — 私人 AI 每日深度资讯杂志</title>
+    <link>${escapeHtml(publicSiteUrl)}</link>
+    <description>由 AI 深度研究与可解释个性化推荐引擎驱动的私人每日数字杂志</description>
+    <language>zh-CN</language>
+    <lastBuildDate>${new Date().toUTCString()}</lastBuildDate>
+${rssItemsXml}
+  </channel>
+</rss>
+`;
+  fs.writeFileSync(path.join(distManifestDir, 'rss.xml'), rssXml, 'utf-8');
+  fs.writeFileSync(path.join(publicManifestDir, 'rss.xml'), rssXml, 'utf-8');
+
   const baseHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
 
   // 3. 更新首页 index.html 的 Open Graph 卡片标签（使用最新头版封面）
@@ -191,6 +262,8 @@ function main() {
   console.log(`   - 合并文章：${articles.length} 篇（含 ${customFileCount} 个 content/daily/ 文件）`);
   console.log(`   - 合并期号：${editions.length} 期`);
   console.log(`   - 已为全部 ${articles.length} 篇专题生成独立 WhatsApp 封面预览页（Open Graph）`);
+  console.log(`   - 已自动导出每日推送纯文本：${publicSiteUrl}/content/latest-whatsapp.txt`);
+  console.log(`   - 已自动导出 RSS 订阅源：${publicSiteUrl}/content/rss.xml`);
   console.log(`   - 目标公网根路径：${publicSiteUrl}`);
 }
 

@@ -1291,3 +1291,381 @@ a:hover .editorial-photo {
     padding: 1.1rem;
   }
 }
+
+/* ==========================================================================
+   视觉深度阅读增强系统（解决长文纯文字疲劳：重点高亮、30秒大字指标、VS擂台、
+   全宽金句断点、概率条、手机底部悬浮阅读栏、全站搜索与金句分享模态框）
+   ========================================================================== */
+
+/* 智能扫读重点高亮（极克制的杂志荧光笔与关键词强调） */
+.text-highlight-term {
+  font-weight: 600;
+  color: var(--ink-primary);
+  background: linear-gradient(transparent 62%, var(--bg-accent-soft) 62%);
+  padding: 0 2px;
+}
+
+.text-highlight-num {
+  font-family: var(--font-mono-base);
+  font-weight: 600;
+  color: var(--accent-primary);
+  font-size: 0.94em;
+  padding: 0 2px;
+}
+
+/* 顶部阅读模式 & 字号调节工具栏 */
+.article-mode-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.85rem;
+  flex-wrap: wrap;
+  padding: 0.72rem 1rem;
+  margin: 0 auto 1.6rem;
+  max-width: 1020px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  font-family: var(--font-ui);
+}
+
+.mode-segmented {
+  display: inline-flex;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  background: var(--bg-page);
+}
+
+.mode-seg-btn {
+  border: none;
+  background: transparent;
+  padding: 0.42rem 0.9rem;
+  font-size: 0.82rem;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all var(--transition-fast);
+}
+
+.mode-seg-btn.active {
+  background: var(--accent-primary);
+  color: var(--ink-inverse);
+}
+
+/* 30 秒关键指标大字条（Key Metrics Strip） */
+.metrics-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+  max-width: 1020px;
+  margin: 0 auto 2.2rem;
+}
+
+.metric-card {
+  padding: 1.1rem 1.25rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-top: 2px solid var(--accent-secondary);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.metric-value {
+  font-family: var(--font-display);
+  font-size: clamp(1.38rem, 2.4vw, 1.9rem);
+  font-weight: 700;
+  line-height: 1.15;
+  color: var(--accent-primary);
+}
+
+.metric-label {
+  font-family: var(--font-ui);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.metric-sub {
+  font-family: var(--font-ui);
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  line-height: 1.45;
+}
+
+/* 标号大字事实卡片（替代沉闷小圆点列表） */
+.facts-card-grid {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+  margin-top: 1.25rem;
+}
+
+.fact-numbered-card {
+  display: grid;
+  grid-template-columns: 44px 1fr;
+  gap: 0.9rem;
+  align-items: flex-start;
+  padding: 1rem 1.15rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-left: 3px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+}
+
+.fact-big-num {
+  font-family: var(--font-display);
+  font-size: 1.65rem;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-secondary);
+}
+
+/* 全宽杂志跨页金句断点（打破文字墙的视觉呼吸高潮） */
+.editorial-interlude {
+  margin: 2.4rem 0;
+  padding: clamp(1.5rem, 3.2vw, 2.4rem);
+  background: var(--bg-subtle);
+  border-top: 2px solid var(--accent-primary);
+  border-bottom: 1px solid var(--border-strong);
+  position: relative;
+}
+
+.editorial-interlude-quote {
+  margin: 0.65rem 0 1rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.32rem, 2.5vw, 1.85rem);
+  line-height: 1.45;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+/* 立场交锋擂台 VS Arena */
+.vs-arena-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 44px minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: stretch;
+}
+
+.vs-badge-col {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.vs-circle {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-page);
+  color: var(--accent-primary);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-style: italic;
+  font-size: 0.95rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.arena-side {
+  padding: 1.3rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-top-width: 3px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+}
+
+.arena-side.side-a {
+  border-top-color: var(--accent-positive);
+}
+
+.arena-side.side-b {
+  border-top-color: var(--accent-danger);
+}
+
+/* 影响分析：强化「与你何干」行动高亮卡 */
+.impact-you-card {
+  margin-top: 1.15rem;
+  padding: 1.35rem 1.45rem;
+  background: var(--bg-accent-soft);
+  border: 1px solid var(--accent-secondary);
+  border-left: 4px solid var(--accent-primary);
+  border-radius: var(--radius-sm);
+}
+
+/* 未来情景可视化可能性仪表条 */
+.prob-meter-wrap {
+  margin: 0.55rem 0 0.7rem;
+}
+
+.prob-meter-track {
+  height: 6px;
+  background: var(--bg-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.prob-meter-fill {
+  height: 100%;
+  background: var(--accent-primary);
+  border-radius: 999px;
+}
+
+/* 2 分钟速览卡片网格 */
+.skim-mode-container {
+  max-width: 900px;
+  margin: 0 auto 3.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1.4rem;
+}
+
+.skim-card {
+  padding: 1.45rem 1.6rem;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+}
+
+/* 底部悬浮阅读控制栏（单手手机 & 桌面通用） */
+.floating-reader-dock {
+  position: fixed;
+  left: 50%;
+  bottom: 16px;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  gap: 0.38rem;
+  padding: 0.42rem 0.65rem;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.14);
+  max-width: calc(100vw - 20px);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.floating-reader-dock::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.28rem;
+  border: none;
+  background: transparent;
+  color: var(--ink-secondary);
+  padding: 0.34rem 0.6rem;
+  border-radius: 999px;
+  font-family: var(--font-ui);
+  font-size: 0.76rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all var(--transition-fast);
+}
+
+.dock-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--ink-primary);
+}
+
+.dock-btn.active {
+  background: var(--accent-primary);
+  color: var(--ink-inverse);
+}
+
+.dock-divider {
+  width: 1px;
+  height: 16px;
+  background: var(--border-hairline);
+  flex-shrink: 0;
+}
+
+/* 模态浮层（搜索 / 金句卡 / 移动端目录抽屉） */
+.mag-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background: rgba(14, 14, 17, 0.54);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+}
+
+.mag-modal-sheet {
+  width: 100%;
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.25);
+}
+
+.mag-modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.85rem 1.2rem;
+  border-bottom: 1px solid var(--border-hairline);
+  background: var(--bg-page);
+}
+
+/* 字号档位控制 */
+.article-body.font-sm {
+  font-size: 0.96rem;
+  line-height: 1.82;
+}
+
+.article-body.font-md {
+  font-size: 1.07rem;
+  line-height: 1.9;
+}
+
+.article-body.font-lg {
+  font-size: 1.2rem;
+  line-height: 1.98;
+}
+
+@media (max-width: 820px) {
+  .metrics-strip,
+  .vs-arena-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .vs-badge-col {
+    padding: 0.1rem 0;
+  }
+
+  .fact-numbered-card {
+    grid-template-columns: 34px 1fr;
+    gap: 0.65rem;
+    padding: 0.85rem 0.95rem;
+  }
+
+  .fact-big-num {
+    font-size: 1.32rem;
+  }
+
+  .skim-card {
+    padding: 1.1rem 1.15rem;
+  }
+}
+

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Calendar } from 'lucide-react';
 import { api, type EditionSummary } from '@/lib/api';
-import { resolveAssetUrl } from '@/lib/assets';
+import { EditorialImage } from '@/components/EditorialImage';
 
 export const ArchivePage: React.FC = () => {
   const [editions, setEditions] = useState<EditionSummary[]>([]);
@@ -53,10 +53,10 @@ export const ArchivePage: React.FC = () => {
                   className="editorial-photo-frame"
                   style={{ aspectRatio: '16 / 10' }}
                 >
-                  <img
-                    src={resolveAssetUrl(ed.leadArticle.coverImage)}
+                  <EditorialImage
+                    src={ed.leadArticle.coverImage}
                     alt={ed.leadArticle.title}
-                    className="editorial-photo"
+                    topic={ed.leadArticle.topic}
                     loading="lazy"
                   />
                 </Link>

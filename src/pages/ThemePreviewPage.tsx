@@ -2,7 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Check } from 'lucide-react';
 import { useTheme } from '@/context/ThemeContext';
-import { resolveAssetUrl } from '@/lib/assets';
+import { EditorialImage } from '@/components/EditorialImage';
 
 /**
  * 六大高端数字杂志视觉方案设计预览页
@@ -100,10 +100,10 @@ export const ThemePreviewPage: React.FC = () => {
         <div className="live-preview-stage" style={{ background: 'var(--bg-page)', padding: 'clamp(1.25rem, 3vw, 2.4rem)' }}>
           <div className="lead-story-grid" style={{ marginBottom: '2rem' }}>
             <div className="editorial-photo-frame" style={{ aspectRatio: '16/10' }}>
-              <img
-                src={resolveAssetUrl('/images/cover-acoustics.jpg')}
+              <EditorialImage
+                src="/images/cover-acoustics.jpg"
                 alt="视觉样张摄影"
-                className="editorial-photo"
+                topic="声音与影像"
               />
             </div>
 

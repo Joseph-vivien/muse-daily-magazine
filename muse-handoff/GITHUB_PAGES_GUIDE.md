@@ -36,13 +36,18 @@ git push -u origin main
 
 ## 第三步：在免服务器模式下如何交给 Muse 每天更新？
 
-### 方式 A：如果 Muse 可以连接 GitHub（半自动 / 全自动）
-- 授权 Muse 写入你的这个 GitHub 仓库（仅限该仓库的 Contents 写入权限）。
-- 每天早上 Muse 研究完资讯后，把生成的 JSON 提交到 `content/daily/YYYY-MM-DD.json`；
-- GitHub Actions 1 分钟自动上线新专题页，Muse 直接把包含 `https://<你的用户名>.github.io/muse-daily-magazine/article/<id>` 真实链接的 5 条摘要发到你的 WhatsApp！
+### 方式 A：如果 Muse 可以连接 GitHub（全自动闭环）
+- 授权 Muse 读写你的这个 GitHub 仓库（仅限该仓库的 Contents 权限）。
+- 把专属提示词 [`MUSE_GITHUB_PROMPT.md`](./MUSE_GITHUB_PROMPT.md) 设为 Muse 每日定时任务：
+  1. Muse 每天先读取你同步在仓库里的 `sync/muse-briefing.json`（你在手机网页 `/interests` 点一次上传同步即可更新，零服务器实现手机 ↔ 电脑 ↔ Muse 闭环）；
+  2. Muse 研究并提交 `content/daily/YYYY-MM-DD.json`；
+  3. GitHub Actions 1 分钟内自动校验、构建、为每篇生成 WhatsApp 封面卡片页，并自动更新 `https://<你的用户名>.github.io/muse-daily-magazine/content/latest-whatsapp.txt`；
+  4. Muse 直接把这份现成排好版的推送文本发到你的 WhatsApp！
 
 ### 方式 B：如果 Muse 暂未直连 GitHub（零配置最稳妥）
-1. 在 WhatsApp 里给 Muse 设好每天早上的定时任务：每天为你研究并输出当日 5 条精选的 **WhatsApp 摘要 + JSON 文件**。
+1. 在 WhatsApp 里给 Muse 设好每天早上的定时任务（使用 [`MUSE_GITHUB_PROMPT.md`](./MUSE_GITHUB_PROMPT.md)）：每天为你研究并输出当日 5 条精选的 **WhatsApp 摘要 + JSON 文件**。
 2. 你每天打开你的 GitHub 仓库 → 进入 `content/daily/` → 点右上角 **`Add file > Create new file`** → 文件名填 `2026-12-28.json` → 粘贴 Muse 给你的 JSON → 点绿色 **`Commit changes`**。
-3. 1 分钟后 GitHub 自动发布完毕，所有专题链接在手机 WhatsApp 里都能秒开！
-4. 当你在手机网页上点赞/点踩了一阵子想同步新口味给 Muse 时，打开网站的 `/studio` 页面，点一下 **「一键复制最新兴趣画像发给 Muse」** 发回 WhatsApp 聊天框即可。
+3. 1 分钟后 GitHub 自动发布完毕，所有专题链接在手机 WhatsApp 里都能秒开并弹出高清杂志封面卡片！
+4. 当你在手机网页上点赞/点踩了一阵子想同步新口味给电脑和 Muse 时：
+   - **懒人同步**：在 `/interests` 填一次 GitHub 细粒度 Token，点一下「上传同步到 GitHub」，手机、电脑和 Muse 同步共享；
+   - **手动同步**：打开 `/studio` 点一下「一键复制最新兴趣画像发给 Muse」发回聊天框即可。
