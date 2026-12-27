@@ -367,14 +367,14 @@ export const StudioPage: React.FC = () => {
 
             <div style={{ marginBottom: '0.95rem' }}>
               <label style={{ display: 'block', fontFamily: 'var(--font-ui)', fontSize: '0.76rem', color: 'var(--ink-muted)', marginBottom: '0.25rem' }}>
-                你的 GitHub Pages 网址（如 https://你的用户名.github.io/muse-daily-magazine）
+                你的 GitHub Pages 网址（如 https://joseph-vivien.github.io/muse-daily-magazine）
               </label>
               <div style={{ display: 'flex', gap: '0.5rem' }}>
                 <input
                   type="url"
                   value={baseUrl}
                   onChange={(e) => setBaseUrl(e.target.value)}
-                  placeholder="https://yourname.github.io/muse-daily-magazine"
+                  placeholder="https://joseph-vivien.github.io/muse-daily-magazine"
                   style={{
                     flex: 1,
                     padding: '0.45rem 0.7rem',

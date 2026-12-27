@@ -2,7 +2,7 @@
 
 不想买服务器、不想折腾运维？本系统已内置 **GitHub Pages 零服务器纯静态全功能模式**：
 
-- **完全免费、永久在线、自带 HTTPS**（网址形如 `https://<你的GitHub用户名>.github.io/muse-daily-magazine`）
+- **完全免费、永久在线、自带 HTTPS**（你的专属网址：`https://joseph-vivien.github.io/muse-daily-magazine`）
 - **六大杂志风格、九章深度专题页、推荐算法（60/25/15）、点赞/点踩/收藏与撤销、兴趣管理仪表盘** 全部在你手机和电脑浏览器本地运行，零延迟且数据完全私密
 - **每一篇专题自动生成 WhatsApp 封面大图预览卡片（Open Graph）**，发到 WhatsApp 聊天里直接弹出杂志大片缩略图与标题
 
@@ -19,7 +19,7 @@ git init
 git branch -M main
 git add .
 git commit -m "feat: 初始化晨刊 FOLIO MUSE 私人 AI 每日杂志系统"
-git remote add origin https://github.com/<你的用户名>/muse-daily-magazine.git
+git remote add origin https://github.com/Joseph-vivien/muse-daily-magazine.git
 git push -u origin main
 ```
 
@@ -30,7 +30,7 @@ git push -u origin main
 1. 打开你的 GitHub 仓库页面 → 点击顶部 **Settings（设置）** → 左侧栏点击 **Pages**。
 2. 在 **Build and deployment > Source** 下拉菜单中，选择 **`GitHub Actions`**。
 3. 点击顶部 **Actions** 标签页，等待 1 分钟左右看到绿色对勾，你的私人杂志正式公网网址就上线了：
-   `https://<你的用户名>.github.io/muse-daily-magazine/`
+   `https://joseph-vivien.github.io/muse-daily-magazine/`
 
 ---
 
@@ -41,7 +41,7 @@ git push -u origin main
 - 把专属提示词 [`MUSE_GITHUB_PROMPT.md`](./MUSE_GITHUB_PROMPT.md) 设为 Muse 每日定时任务：
   1. Muse 每天先读取你同步在仓库里的 `sync/muse-briefing.json`（你在手机网页 `/interests` 点一次上传同步即可更新，零服务器实现手机 ↔ 电脑 ↔ Muse 闭环）；
   2. Muse 研究并提交 `content/daily/YYYY-MM-DD.json`；
-  3. GitHub Actions 1 分钟内自动校验、构建、为每篇生成 WhatsApp 封面卡片页，并自动更新 `https://<你的用户名>.github.io/muse-daily-magazine/content/latest-whatsapp.txt`；
+  3. GitHub Actions 1 分钟内自动校验、构建、为每篇生成 WhatsApp 封面卡片页，并自动更新 `https://joseph-vivien.github.io/muse-daily-magazine/content/latest-whatsapp.txt`；
   4. Muse 直接把这份现成排好版的推送文本发到你的 WhatsApp！
 
 ### 方式 B：如果 Muse 暂未直连 GitHub（零配置最稳妥）

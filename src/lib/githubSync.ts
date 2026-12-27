@@ -10,7 +10,7 @@ import type { FeedbackEvent, ReadingSignal, UserConfig } from '@shared/types';
 
 export interface GitHubSyncConfig {
   enabled: boolean;
-  repo: string; // 例如 "username/muse-daily-magazine"
+  repo: string; // 例如 "Joseph-vivien/muse-daily-magazine"
   branch: string; // 默认 "main"
   token: string; // Fine-grained PAT (Contents: Read & Write)
   lastSyncedAt?: string;
@@ -32,7 +32,7 @@ export function getGitHubSyncConfig(): GitHubSyncConfig {
       const parsed = JSON.parse(raw) as Partial<GitHubSyncConfig>;
       return {
         enabled: Boolean(parsed.enabled),
-        repo: parsed.repo || '',
+        repo: parsed.repo || 'Joseph-vivien/muse-daily-magazine',
         branch: parsed.branch || 'main',
         token: parsed.token || '',
         lastSyncedAt: parsed.lastSyncedAt
@@ -41,7 +41,7 @@ export function getGitHubSyncConfig(): GitHubSyncConfig {
   } catch {
     // ignore
   }
-  return { enabled: false, repo: '', branch: 'main', token: '' };
+  return { enabled: false, repo: 'Joseph-vivien/muse-daily-magazine', branch: 'main', token: '' };
 }
 
 export function saveGitHubSyncConfig(cfg: GitHubSyncConfig): void {

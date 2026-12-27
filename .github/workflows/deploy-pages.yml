@@ -37,10 +37,10 @@ jobs:
           REPO="${{ github.event.repository.name }}"
           if [ "${REPO,,}" = "${OWNER,,}.github.io" ]; then
             echo "base_path=/" >> $GITHUB_OUTPUT
-            echo "site_url=https://${OWNER}.github.io" >> $GITHUB_OUTPUT
+            echo "site_url=https://${OWNER,,}.github.io" >> $GITHUB_OUTPUT
           else
             echo "base_path=/${REPO}/" >> $GITHUB_OUTPUT
-            echo "site_url=https://${OWNER}.github.io/${REPO}" >> $GITHUB_OUTPUT
+            echo "site_url=https://${OWNER,,}.github.io/${REPO}" >> $GITHUB_OUTPUT
           fi
 
       - name: Run recommender & schema tests

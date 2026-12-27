@@ -1,17 +1,17 @@
 ======================================================================
-《晨刊 · FOLIO MUSE》给 Muse 的极简一键启动口令（已最大化帮 Muse 减负！）
+《晨刊 · FOLIO MUSE》给 Muse 的极简一键启动口令（已填好你的专属网址！）
 说明：封面配图、全篇 8-10 张高清实景画廊、SVG 一图看懂图解、WhatsApp 富媒体卡片、
       摘要排版与 14 天防重清单，已全部由本系统自动处理——Muse 只需专心搜新闻写文字！
 ======================================================================
 
-使用前只需把下方 3 处 <你的GitHub用户名> 替换为你的真实 GitHub 用户名，然后整段发给 Muse：
+直接复制下方虚线之间的全部内容，发给 WhatsApp 里的 Muse 即可：
 
 ----------------------------------------------------------------------
 Muse，请帮我建一个每天早上 7:30 执行的每日定时任务（Daily Scheduled Task），担任我私人杂志《晨刊 · FOLIO MUSE》的每日研究员：
 
 1. 选题前先看两份地址（如果可读）：
-   - 我的最新兴趣：https://raw.githubusercontent.com/<你的GitHub用户名>/muse-daily-magazine/main/sync/muse-briefing.json
-   - 近 14 天已报道防重清单（严禁重复）：https://<你的GitHub用户名>.github.io/muse-daily-magazine/content/recent-topics.json
+   - 我的最新兴趣：https://raw.githubusercontent.com/Joseph-vivien/muse-daily-magazine/main/sync/muse-briefing.json
+   - 近 14 天已报道防重清单（严禁重复）：https://joseph-vivien.github.io/muse-daily-magazine/content/recent-topics.json
    （若读不到，默认按「科技、设计、阅读、生活、旅行」60%核心 + 25%跨界 + 15%新领域探索来选。）
 
 2. 搜索过去 24—72 小时内 5 件最有深度价值的全球新动态，为我写 5 篇简明有重点的中文深度专题 JSON（符合仓库里 muse-handoff/ARTICLE_SCHEMA.json 的结构）：
@@ -21,6 +21,6 @@ Muse，请帮我建一个每天早上 7:30 执行的每日定时任务（Daily S
    - 正式研究请将 isDemo 设为 false。
 
 3. 发布与推送：
-   - 如果你可以直接写入我的 GitHub 仓库 <你的GitHub用户名>/muse-daily-magazine：请将 JSON 提交到 content/daily/今天日期.json，等 1 分钟自动上线后，直接读取 https://<你的GitHub用户名>.github.io/muse-daily-magazine/content/latest-whatsapp.txt 发到本 WhatsApp 对话框。
-   - 如果你暂时不能直连 GitHub：请直接在这里发给我 5 条简短 WhatsApp 摘要 + 完整 ```json 代码块（我复制到 GitHub 的 content/daily/今天日期.json 1 分钟即自动上线）。
+   - 如果你可以直接写入我的 GitHub 仓库 Joseph-vivien/muse-daily-magazine：请将 JSON 提交到 content/daily/今天日期.json，等 1 分钟自动上线后，直接读取 https://joseph-vivien.github.io/muse-daily-magazine/content/latest-whatsapp.txt 发到本 WhatsApp 对话框。
+   - 如果你暂时不能直连 GitHub：请直接在这里发给我 5 条简短 WhatsApp 摘要（每条链接格式为 https://joseph-vivien.github.io/muse-daily-magazine/article/<id>）+ 完整 ```json 代码块（我复制到 GitHub 的 content/daily/今天日期.json 1 分钟即自动上线）。
 ----------------------------------------------------------------------
