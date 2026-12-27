@@ -152,11 +152,19 @@ export const InterestsPage: React.FC = () => {
             feedbacks: data!.activeFeedbacks,
             readings: []
           };
-      const syncedAt = await pushProfileToGitHub(syncCfg, snapshot, briefing);
-      setSyncCfg((prev) => ({ ...prev, enabled: true, lastSyncedAt: syncedAt }));
-      setSyncStatus('已同步至 GitHub 仓库的 sync/profile.json 与 sync/muse-briefing.json！换设备可随时拉取，Muse 也可直接读取。');
+      const result = await pushProfileToGitHub(syncCfg, snapshot, briefing);
+      setSyncCfg((prev) => ({ ...prev, enabled: true, lastSyncedAt: result.syncedAt }));
+      setSyncStatus(
+        result.encrypted
+          ? `✅ 已在手机本地经 AES-256-GCM 加密后上传至 ${syncCfg.repo}/sync/profile.json！${
+              result.skippedPublicBriefing
+                ? '（检测到仓库为公开，已自动跳过明文 muse-briefing.json，绝不泄露隐私；同步给 Muse 请点上方「一键复制最新口味发给 Muse」私聊发送。）'
+                : '（私有仓库已同步更新 muse-briefing.json）'
+            }`
+          : `✅ 已同步至私有仓库 ${syncCfg.repo}（sync/profile.json 与 sync/muse-briefing.json）。`
+      );
     } catch (err) {
-      setSyncStatus(err instanceof Error ? err.message : '上传同步失败');
+      setSyncStatus(`🛡️ ${err instanceof Error ? err.message : '上传同步失败'}`);
     } finally {
       setSyncBusy(false);
     }
@@ -776,36 +784,48 @@ export const InterestsPage: React.FC = () => {
             </div>
           </section>
 
-          {/* 9. 免服务器 GitHub 跨设备云同步（手机 ↔ 电脑 ↔ Muse 全闭环） */}
+          {/* 9. 免服务器 GitHub 跨设备云同步（内置公开仓库防误传明文拦截 + AES-256 本地加密） */}
           <section className="panel-block" style={{ display: activeTab === 'sync' ? 'block' : 'none', boxShadow: 'var(--card-shadow)' }}>
-            <div className="kicker">GitHub 跨端云同步</div>
-            <h3>手机 ↔ 电脑 ↔ Muse 双向同步</h3>
+            <div className="kicker">GitHub 跨端加密同步</div>
+            <h3>手机 ↔ 电脑 端到端加密同步</h3>
             <p className="panel-desc">
-              无需服务器！填入你的 GitHub 仓库与细粒度 Token（仅存在当前浏览器本地，勾选该仓库 <code>Contents: Read &amp; Write</code>），即可把点赞、收藏与兴趣画像同步到 <code>sync/profile.json</code> 与 <code>sync/muse-briefing.json</code>。
+              默认所有赞踩收藏仅保存在你本机 iPhone，外人看不到。如需跨设备同步：当仓库为公开（Public）时，系统会<strong>强制要求填写本地加密口令</strong>，在手机本地经 <strong>AES-256-GCM 加密成密文</strong>后再上传，彻底杜绝明文隐私泄露。
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.55rem', marginBottom: '0.8rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem', marginBottom: '0.85rem' }}>
               <input
                 type="text"
                 value={syncCfg.repo}
                 onChange={(e) => setSyncCfg((p) => ({ ...p, repo: e.target.value.trim() }))}
-                placeholder="GitHub 仓库（如：yourname/muse-daily-magazine）"
+                placeholder="GitHub 仓库（如：Joseph-vivien/muse-daily-magazine）"
                 style={{
-                  padding: '0.45rem 0.7rem',
+                  padding: '0.55rem 0.75rem',
                   border: '1px solid var(--border-hairline)',
-                  background: 'var(--bg-page)',
-                  fontSize: '0.82rem'
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-page)'
                 }}
               />
               <input
                 type="password"
                 value={syncCfg.token}
                 onChange={(e) => setSyncCfg((p) => ({ ...p, token: e.target.value.trim() }))}
-                placeholder="GitHub Fine-Grained Token（github_pat_...）"
+                placeholder="GitHub Fine-Grained Token（仅存本机，绝不上传）"
                 style={{
-                  padding: '0.45rem 0.7rem',
+                  padding: '0.55rem 0.75rem',
                   border: '1px solid var(--border-hairline)',
-                  background: 'var(--bg-page)',
-                  fontSize: '0.82rem'
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-page)'
+                }}
+              />
+              <input
+                type="password"
+                value={syncCfg.encryptionPassphrase}
+                onChange={(e) => setSyncCfg((p) => ({ ...p, encryptionPassphrase: e.target.value }))}
+                placeholder="本地加密口令（至少 6 位，公开仓库防明文必填，仅存本机）"
+                style={{
+                  padding: '0.55rem 0.75rem',
+                  border: '1px solid var(--accent-secondary)',
+                  borderRadius: 'var(--radius-sm)',
+                  background: 'var(--bg-page)'
                 }}
               />
             </div>

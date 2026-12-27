@@ -1,2 +1,13 @@
+# 仅放行 WhatsApp / Meta 链接卡片抓取封面预览图（Open Graph）
+User-agent: WhatsApp
+Allow: /
+
+User-agent: facebookexternalhit
+Allow: /
+
+User-agent: Facebot
+Allow: /
+
+# 禁止所有搜索引擎爬虫（Google / 百度 / Bing 等）抓取与收录本私人杂志
 User-agent: *
 Disallow: /
