@@ -240,7 +240,27 @@ ${rssItemsXml}
     'utf-8'
   );
 
-  const baseHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+  const basePath = (process.env.VITE_BASE_PATH || '/').replace(/\/?$/, '/');
+  const rawBaseHtml = fs.readFileSync(indexHtmlPath, 'utf-8');
+  // 兼容 GitHub Pages 子路径部署：同步修正 manifest 与 PWA 图标链接路径
+  const baseHtml = rawBaseHtml
+    .replace('href="/manifest.webmanifest"', `href="${basePath}manifest.webmanifest"`)
+    .replace('href="/icons/icon.svg"', `href="${basePath}icons/icon.svg"`)
+    .replace('href="/icons/icon-192.png"', `href="${basePath}icons/icon-192.png"`);
+
+  // 同步更新 dist/client/manifest.webmanifest 的 start_url / scope
+  const distManifestPath = path.join(distDir, 'manifest.webmanifest');
+  if (fs.existsSync(distManifestPath)) {
+    const webManifest = JSON.parse(fs.readFileSync(distManifestPath, 'utf-8'));
+    webManifest.start_url = basePath;
+    webManifest.scope = basePath;
+    webManifest.icons = [
+      { src: `${basePath}icons/icon-192.png`, sizes: '192x192', type: 'image/png', purpose: 'any maskable' },
+      { src: `${basePath}icons/icon-512.png`, sizes: '512x512', type: 'image/png', purpose: 'any maskable' },
+      { src: `${basePath}icons/icon.svg`, sizes: 'any', type: 'image/svg+xml' }
+    ];
+    fs.writeFileSync(distManifestPath, JSON.stringify(webManifest, null, 2), 'utf-8');
+  }
 
   // 3. 更新首页 index.html 的 Open Graph 卡片标签（使用最新头版封面）
   const leadArt = articles[0];

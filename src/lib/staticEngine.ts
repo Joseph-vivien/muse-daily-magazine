@@ -213,10 +213,36 @@ export const staticApi = {
       rec.allRanked.find((r) => r.article.id === article.id) ||
       null;
     const related = getRelatedExploration(article, state.articles, profile);
+    const dailyOrder = rec.dailyItems;
+    const idxInIssue = dailyOrder.findIndex((i) => i.article.id === article.id);
+    const toNavCard = (entry?: (typeof dailyOrder)[number]) =>
+      entry
+        ? {
+            id: entry.article.id,
+            title: entry.article.title,
+            topic: entry.article.topic,
+            summary: entry.article.whatsappHook || entry.article.summary,
+            coverImage: entry.article.coverImage,
+            readingTimeMinutes: entry.article.readingTimeMinutes
+          }
+        : null;
+
     return {
       article,
       recommendation: rankedEntry,
       related,
+      issueNavigation: {
+        issueDate: rec.date,
+        currentIndex: idxInIssue >= 0 ? idxInIssue + 1 : 0,
+        totalInIssue: dailyOrder.length,
+        prev: idxInIssue > 0 ? toNavCard(dailyOrder[idxInIssue - 1]) : null,
+        next:
+          idxInIssue >= 0 && idxInIssue + 1 < dailyOrder.length
+            ? toNavCard(dailyOrder[idxInIssue + 1])
+            : idxInIssue < 0 && dailyOrder.length > 0
+              ? toNavCard(dailyOrder[0])
+              : null
+      },
       userState: {
         liked: profile.likedArticleIds.includes(article.id),
         disliked: profile.dislikedArticleIds.includes(article.id),

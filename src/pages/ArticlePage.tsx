@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  ArrowRight,
   ArrowUpRight,
   Bookmark,
   BookOpen,
@@ -582,7 +583,7 @@ export const ArticlePage: React.FC = () => {
     );
   }
 
-  const { article, recommendation, related, userState } = detail;
+  const { article, recommendation, related, issueNavigation, userState } = detail;
   const sec = article.sections;
   const maxChartVal =
     sec.deepHighlights.chart?.data.reduce((m, d) => Math.max(m, Math.abs(d.value)), 0) || 1;
@@ -869,14 +870,21 @@ export const ArticlePage: React.FC = () => {
             )}
           </section>
 
-          <div style={{ textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
+            <div style={{ textAlign: 'center', display: 'flex', justifyContent: 'center', gap: '0.8rem', flexWrap: 'wrap' }}>
             <button type="button" className="btn btn-primary" onClick={() => setReadMode('full')}>
               <BookOpen size={15} />
               展开完整九章与时间线深读
             </button>
-            <Link to="/" className="btn btn-subtle">
-              返回今日精选看下一篇
-            </Link>
+            {issueNavigation?.next ? (
+              <Link to={`/article/${issueNavigation.next.id}`} className="btn btn-subtle">
+                下一篇：{issueNavigation.next.topic}
+                <ArrowRight size={14} />
+              </Link>
+            ) : (
+              <Link to="/" className="btn btn-subtle">
+                返回今日精选
+              </Link>
+            )}
           </div>
         </div>
       ) : (
@@ -1508,6 +1516,85 @@ export const ArticlePage: React.FC = () => {
                   </div>
                 )}
               </div>
+
+              {/* 文末「杂志无缝翻页条」：今日精选连续阅读 01/05 → 下一篇 */}
+              {issueNavigation && issueNavigation.totalInIssue > 0 && (
+                <nav className="issue-pager-spread" aria-label="本期杂志翻页导航">
+                  <div className="issue-pager-top">
+                    <div className="kicker">
+                      ISSUE READING FLOW · {issueNavigation.issueDate} 期
+                    </div>
+                    {issueNavigation.currentIndex > 0 && (
+                      <div className="issue-step-dots" aria-label={`正在阅读第 ${issueNavigation.currentIndex} 篇，共 ${issueNavigation.totalInIssue} 篇`}>
+                        <span style={{ fontFamily: 'var(--font-mono-base)', fontSize: '0.76rem', color: 'var(--accent-primary)', marginRight: '0.35rem' }}>
+                          {String(issueNavigation.currentIndex).padStart(2, '0')} / {String(issueNavigation.totalInIssue).padStart(2, '0')}
+                        </span>
+                        {Array.from({ length: issueNavigation.totalInIssue }).map((_, i) => (
+                          <span
+                            key={i}
+                            className={`issue-step-dot ${i + 1 <= issueNavigation.currentIndex ? 'filled' : ''}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {issueNavigation.next ? (
+                    <Link to={`/article/${issueNavigation.next.id}`} className="issue-next-card">
+                      <div className="editorial-photo-frame issue-next-thumb">
+                        <EditorialImage
+                          src={issueNavigation.next.coverImage}
+                          alt={issueNavigation.next.title}
+                          topic={issueNavigation.next.topic}
+                          loading="lazy"
+                        />
+                      </div>
+                      <div className="issue-next-copy">
+                        <div className="kicker" style={{ fontSize: '0.72rem' }}>
+                          {issueNavigation.currentIndex > 0
+                            ? `继续翻阅今日第 0${issueNavigation.currentIndex + 1} 篇 · ${issueNavigation.next.topic}`
+                            : `继续阅读本期头条 · ${issueNavigation.next.topic}`}
+                        </div>
+                        <h4>{issueNavigation.next.title}</h4>
+                        <p>{issueNavigation.next.summary}</p>
+                        <div className="issue-next-cta">
+                          <span>翻到下一页（约 {issueNavigation.next.readingTimeMinutes} 分钟）</span>
+                          <ArrowRight size={15} />
+                        </div>
+                      </div>
+                    </Link>
+                  ) : (
+                    <div className="issue-complete-card">
+                      <div className="kicker">ISSUE COMPLETE · 今日五篇阅读完毕</div>
+                      <h4 style={{ margin: '0.35rem 0 0.4rem', fontFamily: 'var(--font-display)', fontSize: '1.28rem' }}>
+                        你已经翻完本期全部深度专题，可以安心合上晨刊了
+                      </h4>
+                      <p style={{ margin: '0 0 1rem', fontFamily: 'var(--font-ui)', fontSize: '0.86rem', color: 'var(--ink-secondary)' }}>
+                        今天的认知摄入刚好有边界。你也可以翻阅往期历史日报，或前往兴趣仪表盘微调明天的探索方向。
+                      </p>
+                      <div style={{ display: 'flex', gap: '0.6rem', flexWrap: 'wrap' }}>
+                        <Link to="/archive" className="btn btn-primary btn-sm">
+                          翻阅历史日报
+                        </Link>
+                        <Link to="/interests" className="btn btn-subtle btn-sm">
+                          查看本周阅读复盘
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+
+                  {issueNavigation.prev && (
+                    <div className="issue-prev-bar">
+                      <Link to={`/article/${issueNavigation.prev.id}`} className="issue-prev-link">
+                        <ArrowLeft size={14} />
+                        <span>
+                          上一篇 · 【{issueNavigation.prev.topic}】{issueNavigation.prev.title}
+                        </span>
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+              )}
             </section>
           </div>
         </div>

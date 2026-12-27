@@ -60,12 +60,28 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return data as T;
 }
 
+export interface IssueNavItem {
+  id: string;
+  title: string;
+  topic: string;
+  summary: string;
+  coverImage: string;
+  readingTimeMinutes: number;
+}
+
 export interface ArticleDetailResponse {
   article: Article;
   recommendation: RecommendedArticle | null;
   related: {
     relatedTopics: Array<{ topic: string; relation: string; bridgeName?: string }>;
     relatedArticles: Article[];
+  };
+  issueNavigation?: {
+    issueDate: string;
+    currentIndex: number;
+    totalInIssue: number;
+    prev: IssueNavItem | null;
+    next: IssueNavItem | null;
   };
   userState: {
     liked: boolean;
