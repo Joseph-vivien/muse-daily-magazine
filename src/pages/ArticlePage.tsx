@@ -23,9 +23,10 @@ import {
   X,
   Zap
 } from 'lucide-react';
-import type { Article, EpistemicTag } from '@shared/types';
+import type { Article, ArticleVisual, EpistemicTag } from '@shared/types';
 import { api, type ArticleDetailResponse } from '@/lib/api';
 import { EditorialImage } from '@/components/EditorialImage';
+import { EditorialVisualBlock } from '@/components/EditorialVisualBlock';
 import { AudioBriefPlayer } from '@/components/AudioBriefPlayer';
 import { FeedbackActions } from '@/components/FeedbackActions';
 import { QuoteCardModal } from '@/components/QuoteCardModal';
@@ -84,6 +85,69 @@ function renderScannableText(text: string): React.ReactNode {
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
+}
+
+const SECONDARY_TOPIC_PHOTOS: Record<string, { url: string; caption: string }> = {
+  科技: {
+    url: '/images/inline-ai-grid-workspace.jpg',
+    caption: '延伸视觉参考：技术工具如何从喧嚣回到沉静可控的日常工作台'
+  },
+  设计: {
+    url: '/images/cover-typography.jpg',
+    caption: '延伸视觉参考：材质、比例与人因细节构成设计作品的长期耐久度'
+  },
+  阅读: {
+    url: '/images/cover-typography.jpg',
+    caption: '延伸视觉参考：纸本版式与独立阅读空间共同托起现代人的完整注意力'
+  },
+  生活: {
+    url: '/images/cover-coffee-craft.jpg',
+    caption: '延伸视觉参考：微小的日常仪式感往往是高密度都市里最可触达的情绪锚点'
+  },
+  旅行: {
+    url: '/images/inline-night-train-morning.jpg',
+    caption: '延伸视觉参考：放慢速度的移动本身，也是丈量地理与风土的重要风景'
+  },
+  建筑: {
+    url: '/images/inline-timber-clt-joinery.jpg',
+    caption: '延伸视觉参考：现代可持续建筑越来越强调自然光线、工程木构与精密连接工艺'
+  },
+  声音与影像: {
+    url: '/images/cover-timber-arch.jpg',
+    caption: '延伸视觉参考：建筑材质与几何立面直接决定了人们在空间里听见的声音质感'
+  },
+  科学与生态: {
+    url: '/images/cover-setouchi.jpg',
+    caption: '延伸视觉参考：跨越海陆的新型观测技术正在填补人类对地球系统的感知盲区'
+  }
+};
+
+function resolveArticleVisuals(article: Article): ArticleVisual[] {
+  const provided = article.sections.visuals || [];
+  if (provided.length > 0) return provided;
+
+  const fallbackPhoto = SECONDARY_TOPIC_PHOTOS[article.topic] || {
+    url: '/images/cover-ai-studio.jpg',
+    caption: `延伸场景参考：关于「${article.topic}」主题的现实图景观察`
+  };
+
+  return [
+    {
+      placement: 'after_facts',
+      kind: 'diagram',
+      diagramKey: 'auto-flow',
+      title: `一图看懂：${article.topic}专题的核心因果与走向`,
+      caption: '自动提炼本文的起因转折、核心推手、两派交锋与未来走向，帮你 10 秒建立全局画面。'
+    },
+    {
+      placement: 'after_causes',
+      kind: 'photo',
+      imageUrl: fallbackPhoto.url,
+      title: `视觉延展 · ${article.subtopics[0] || article.topic}实景参照`,
+      caption: fallbackPhoto.caption,
+      credit: 'Editorial Visual Plate'
+    }
+  ];
 }
 
 /**
@@ -287,6 +351,9 @@ export const ArticlePage: React.FC = () => {
 
   const keyMetrics = useMemo(() => (detail ? deriveKeyMetrics(detail.article) : []), [detail]);
   const featuredQuote = useMemo(() => (detail ? pickFeaturedQuote(detail.article) : null), [detail]);
+  const resolvedVisuals = useMemo(() => (detail ? resolveArticleVisuals(detail.article) : []), [detail]);
+  const visualsAt = (placement: ArticleVisual['placement']) =>
+    resolvedVisuals.filter((v) => v.placement === placement);
 
   if (loading) {
     return (
@@ -529,6 +596,11 @@ export const ArticlePage: React.FC = () => {
                 </div>
               ))}
             </div>
+            {resolvedVisuals[0] && (
+              <div style={{ marginTop: '1.1rem' }}>
+                <EditorialVisualBlock visual={resolvedVisuals[0]} article={article} />
+              </div>
+            )}
           </section>
 
           <section className="skim-card">
@@ -695,6 +767,9 @@ export const ArticlePage: React.FC = () => {
                   </div>
                 ))}
               </div>
+              {visualsAt('after_facts').map((v, i) => (
+                <EditorialVisualBlock key={`af-${i}`} visual={v} article={article} />
+              ))}
             </section>
 
             {/* 03 完整来龙去脉（阶梯高对比时间轴，凸显转折点） */}
@@ -741,6 +816,9 @@ export const ArticlePage: React.FC = () => {
                   );
                 })}
               </div>
+              {visualsAt('after_timeline').map((v, i) => (
+                <EditorialVisualBlock key={`at-${i}`} visual={v} article={article} />
+              ))}
             </section>
 
             {/* 04 深层原因（结构化驱动因子卡） */}
@@ -778,6 +856,9 @@ export const ArticlePage: React.FC = () => {
                   );
                 })}
               </div>
+              {visualsAt('after_causes').map((v, i) => (
+                <EditorialVisualBlock key={`ac-${i}`} visual={v} article={article} />
+              ))}
             </section>
 
             {/* ✨ 杂志中场视觉呼吸断点（超大号跨页金句 + 一键生成分享卡片） */}
@@ -965,6 +1046,9 @@ export const ArticlePage: React.FC = () => {
                   ))}
                 </div>
               )}
+              {visualsAt('after_highlights').map((v, i) => (
+                <EditorialVisualBlock key={`ah-${i}`} visual={v} article={article} />
+              ))}
             </section>
 
             {/* 07 影响分析（突出「与你何干」行动启发卡！） */}

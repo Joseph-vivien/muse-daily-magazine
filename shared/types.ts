@@ -82,6 +82,18 @@ export interface SourceLink {
   note?: string;
 }
 
+export interface ArticleVisual {
+  placement: 'after_facts' | 'after_timeline' | 'after_causes' | 'after_highlights';
+  kind: 'photo' | 'diagram';
+  title: string;
+  caption: string;
+  imageUrl?: string;
+  secondaryImageUrl?: string;
+  secondaryCaption?: string;
+  diagramKey?: 'night-train-journey' | 'ai-workflow-shift' | 'tactile-interface-layers' | 'auto-flow';
+  credit?: string;
+}
+
 export interface ArticleSections {
   /** 2. 到底发生了什么（核心事实） */
   whatHappened: {
@@ -109,6 +121,8 @@ export interface ArticleSections {
     scenarios: FutureScenario[];
     keyUncertainties: string[];
   };
+  /** 正文穿插的场景实景配图、双图画廊与概念信息图解（解决纯文字想象困难） */
+  visuals?: ArticleVisual[];
   /** 资料不足或边界说明（如实告知读者信息缺口） */
   evidenceBoundaryNote?: string;
 }

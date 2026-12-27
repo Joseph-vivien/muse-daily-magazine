@@ -180,7 +180,24 @@ export const SEED_ARTICLES_A: Article[] = [
         ]
       },
       evidenceBoundaryNote:
-        '【演示专题与资料边界说明】本文为《晨刊 · FOLIO MUSE》内置演示专题，基于近年公开行业趋势整理；文内趋势图表为演示可视化示意模型，未代表单一机构的年度普查结果。正式交付 Muse 后，每日专题将严格引用当日一手公开报道与原始报告。'
+        '【演示专题与资料边界说明】本文为《晨刊 · FOLIO MUSE》内置演示专题，基于近年公开行业趋势整理；文内趋势图表为演示可视化示意模型，未代表单一机构的年度普查结果。正式交付 Muse 后，每日专题将严格引用当日一手公开报道与原始报告。',
+      visuals: [
+        {
+          placement: 'after_facts',
+          kind: 'photo',
+          imageUrl: '/images/inline-ai-grid-workspace.jpg',
+          title: '直观场景：当 AI 融入网格与设计系统工作台',
+          caption: '新一代设计工具把模型能力直接嵌入版面网格、字距规则与色板令牌中，设计师依然牢牢掌握每一毫米的视觉定调权。',
+          credit: '原创演示视觉 · FOLIO MUSE Visual Studio'
+        },
+        {
+          placement: 'after_causes',
+          kind: 'diagram',
+          diagramKey: 'ai-workflow-shift',
+          title: '一图看懂：从「盲盒抽卡」到「结构化协作者」的代际变化',
+          caption: '横向对比 2023 年文本生图抽卡流程与 2026 年设计系统协同范式的本质差异。'
+        }
+      ]
     },
     sources: [
       {
@@ -382,7 +399,16 @@ export const SEED_ARTICLES_A: Article[] = [
         ]
       },
       evidenceBoundaryNote:
-        '【演示专题与资料边界说明】本文为演示案例专题。关于 Euro NCAP 评分导向及驾驶人因测试方向确有公开行业讨论，文内具体操作秒数图表为综合趋势教学示意，不对应某一特定车型的单一实验室公告。'
+        '【演示专题与资料边界说明】本文为演示案例专题。关于 Euro NCAP 评分导向及驾驶人因测试方向确有公开行业讨论，文内具体操作秒数图表为综合趋势教学示意，不对应某一特定车型的单一实验室公告。',
+      visuals: [
+        {
+          placement: 'after_facts',
+          kind: 'diagram',
+          diagramKey: 'tactile-interface-layers',
+          title: '一图看懂：为什么工业设计师提倡「20/80 混合触觉分层」',
+          caption: '将 20% 高频安全控制交还给闭眼可摸清的物理旋钮与拨杆，把 80% 低频复杂信息留给屏幕，实现安全与极简的双赢。'
+        }
+      ]
     },
     sources: [
       {
@@ -758,7 +784,26 @@ export const SEED_ARTICLES_A: Article[] = [
         ]
       },
       evidenceBoundaryNote:
-        '【演示专题与资料边界说明】本文为演示专题。文中碳排放量为典型量级参考，实际排放高度依赖沿线国家电网的清洁能源比例（如瑞士/奥地利水电占比高，排放更低）。'
+        '【演示专题与资料边界说明】本文为演示专题。文中碳排放量为典型量级参考，实际排放高度依赖沿线国家电网的清洁能源比例（如瑞士/奥地利水电占比高，排放更低）。',
+      visuals: [
+        {
+          placement: 'after_facts',
+          kind: 'photo',
+          imageUrl: '/images/inline-night-train-cabin.jpg',
+          secondaryImageUrl: '/images/inline-night-train-morning.jpg',
+          title: '实景直击：新一代欧洲单人胶囊卧铺（Mini Cabin）与清晨车窗',
+          caption: '左图：独立单人胶囊床位（Mini Cabin）内部示意——彻底告别六人硬卧的尴尬隐私痛点，配备暖光阅读灯与折叠小桌。',
+          secondaryCaption: '右图：清晨在列车里醒来，捧一杯热咖啡拉开窗帘看阿尔卑斯晨雾山谷——旅途本身重新成为目的地。',
+          credit: '原创演示实景 · FOLIO MUSE Visual Studio'
+        },
+        {
+          placement: 'after_causes',
+          kind: 'diagram',
+          diagramKey: 'night-train-journey',
+          title: '一图对比：800 公里跨城——坐短途飞机 vs 坐新一代夜车',
+          caption: '把郊区往返机场、提前安检候机与另付一晚市中心酒店都画进账本后，夜车为什么既从容又划算一目了然。'
+        }
+      ]
     },
     sources: [
       {
@@ -1275,7 +1320,24 @@ export const SEED_ARTICLES_A: Article[] = [
         ]
       },
       evidenceBoundaryNote:
-        '【演示专题与资料边界说明】本文为演示专题。重型木构的真实净减碳幅度高度依赖木材产地距离、林业认证合规性与建筑百年寿命结束后的回收处置方式，需结合具体项目 LCA 评估。'
+        '【演示专题与资料边界说明】本文为演示专题。重型木构的真实净减碳幅度高度依赖木材产地距离、林业认证合规性与建筑百年寿命结束后的回收处置方式，需结合具体项目 LCA 评估。',
+      visuals: [
+        {
+          placement: 'after_facts',
+          kind: 'photo',
+          imageUrl: '/images/inline-timber-clt-joinery.jpg',
+          title: '微距实景：交叉层压工程木材（CLT）为何堪比钢混',
+          caption: '多层实木板垂直交错胶合压制，配合精密金属连接件消除天然木材开裂弱点，遇火表层还会形成可精确计算的保护性炭化层。',
+          credit: '原创建筑细节演示 · FOLIO MUSE Visual Studio'
+        },
+        {
+          placement: 'after_causes',
+          kind: 'diagram',
+          diagramKey: 'auto-flow',
+          title: '一图看懂：现代工程木构从争议到规模化的演进脉络',
+          caption: '直观串联木构建筑的工业预制优势、防火与林业争议，以及未来混合结构趋势。'
+        }
+      ]
     },
     sources: [
       {

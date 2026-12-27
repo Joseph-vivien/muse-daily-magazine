@@ -201,6 +201,25 @@
                   "keyUncertainties": { "type": "array", "minItems": 1, "items": { "type": "string" } }
                 }
               },
+              "visuals": {
+                "type": "array",
+                "description": "正文图文穿插项（实景摄影图、双图对照画廊或 SVG 杂志矢量信息图解）",
+                "items": {
+                  "type": "object",
+                  "required": ["placement", "kind", "title", "caption"],
+                  "properties": {
+                    "placement": { "type": "string", "enum": ["after_facts", "after_timeline", "after_causes", "after_highlights"] },
+                    "kind": { "type": "string", "enum": ["photo", "diagram"] },
+                    "title": { "type": "string" },
+                    "caption": { "type": "string" },
+                    "imageUrl": { "type": "string" },
+                    "secondaryImageUrl": { "type": "string" },
+                    "secondaryCaption": { "type": "string" },
+                    "diagramKey": { "type": "string", "enum": ["night-train-journey", "ai-workflow-shift", "tactile-interface-layers", "auto-flow"] },
+                    "credit": { "type": "string" }
+                  }
+                }
+              },
               "evidenceBoundaryNote": { "type": "string" }
             }
           },

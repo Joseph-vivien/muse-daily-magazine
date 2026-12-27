@@ -77,6 +77,20 @@ export const SourceLinkSchema = z.object({
   note: z.string().optional()
 });
 
+export const ArticleVisualSchema = z.object({
+  placement: z.enum(['after_facts', 'after_timeline', 'after_causes', 'after_highlights']),
+  kind: z.enum(['photo', 'diagram']),
+  title: z.string().min(2),
+  caption: z.string().min(4),
+  imageUrl: z.string().optional(),
+  secondaryImageUrl: z.string().optional(),
+  secondaryCaption: z.string().optional(),
+  diagramKey: z
+    .enum(['night-train-journey', 'ai-workflow-shift', 'tactile-interface-layers', 'auto-flow'])
+    .optional(),
+  credit: z.string().optional()
+});
+
 export const ArticleSectionsSchema = z.object({
   whatHappened: z.object({
     lead: z.string().min(12, '「到底发生了什么」核心事实导语过短'),
@@ -97,6 +111,7 @@ export const ArticleSectionsSchema = z.object({
     scenarios: z.array(FutureScenarioSchema).min(2, '未来展望至少提供 2 种发展情景'),
     keyUncertainties: z.array(z.string().min(4)).min(1, '至少列出 1 项关键不确定性')
   }),
+  visuals: z.array(ArticleVisualSchema).optional(),
   evidenceBoundaryNote: z.string().optional()
 });
 
