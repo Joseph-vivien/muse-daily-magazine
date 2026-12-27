@@ -1,25 +1,24 @@
 import React, { useMemo, useState } from 'react';
 import { ExternalLink, Play, Tv } from 'lucide-react';
 import type { Article } from '@shared/types';
-import { resolveArticleVideos, resolveSmartCoverImage } from '@shared/visualEnricher';
+import {
+  detectVideoPlatform,
+  isDirectVideoFile,
+  resolveArticleVideos,
+  resolveSmartCoverImage
+} from '@shared/visualEnricher';
 import { EditorialImage } from '@/components/EditorialImage';
 
 interface ArticleVideoSectionProps {
   article: Article;
 }
 
-const PLATFORM_NAMES: Record<string, string> = {
-  youtube: 'YouTube',
-  bilibili: 'B站',
-  official: '官方',
-  vimeo: 'Vimeo'
-};
-
 /**
- * 严格直连视频播放器组件（绝不跳转搜索页！）：
- * 1. 点击视频封面 ▶：立即在当前 iPhone 页面内嵌直接播放（支持 playsinline）；
- * 2. 点击「在原 App 播放这条视频」：直接打开该条真实视频 URL（唤起 YouTube / B站直接播放该视频，绝不是搜索页）；
- * 3. 若本篇无核验直链视频，则干净隐藏该区域，绝不拿搜索结果页充数。
+ * 全平台直连视频播放器组件（绝不跳转搜索页！）：
+ * 支持 YouTube / Shorts、X (Twitter)、B站、TikTok、抖音、小红书、Instagram、Vimeo、MP4 直链及任意视频平台：
+ * 1. MP4/WebM 直链：使用原生 iPhone HTML5 <video playsInline controls> 页内流畅播放；
+ * 2. YouTube / B站 / Vimeo / X 推文视频：点封面 ▶ 页内直接展开播放，也可直跳原 App 播这条视频；
+ * 3. TikTok / 抖音 / 小红书 / Instagram / 官网原片：点封面 ▶ 直达该条具体视频原链（绝非搜索页）。
  */
 export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ article }) => {
   const directVideos = useMemo(() => resolveArticleVideos(article), [article]);
@@ -29,23 +28,40 @@ export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ articl
   if (directVideos.length === 0) return null;
 
   const current = directVideos[activeIdx] || directVideos[0];
-  const platformName = PLATFORM_NAMES[current.platform] || '视频';
+  const platformInfo = detectVideoPlatform(current.url, current.platform);
+  const isNativeFile = isDirectVideoFile(current.url);
+  const isTweetEmbed = platformInfo.id === 'x' && Boolean(current.embedUrl);
+  const canPlayInline = isNativeFile || Boolean(current.embedUrl);
 
   return (
     <section className="video-cinema-card" aria-label="本篇精选实拍视频">
       <div className="video-card-head">
         <span className="kicker">
           <Tv size={14} />
-          精选视频 · 点击直接播放
+          精选视频 · {canPlayInline ? '点击直接播放' : `直达 ${platformInfo.label} 原片`}
         </span>
         <span className="video-platform-hint">
-          {current.channel ? `${current.channel} · ${platformName}` : `${platformName} 原片`}
+          {current.channel ? `${current.channel} · ${platformInfo.label}` : platformInfo.label}
         </span>
       </div>
 
       <div className="video-player-shell">
-        {isPlaying && current.embedUrl ? (
+        {isPlaying && isNativeFile ? (
           <div className="video-iframe-ratio">
+            <video
+              src={current.url}
+              poster={current.thumbnail || resolveSmartCoverImage(article)}
+              controls
+              playsInline
+              autoPlay
+              style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'contain' }}
+            />
+          </div>
+        ) : isPlaying && current.embedUrl ? (
+          <div
+            className="video-iframe-ratio"
+            style={isTweetEmbed ? { aspectRatio: 'auto', minHeight: '420px', background: '#ffffff' } : undefined}
+          >
             <iframe
               src={current.embedUrl}
               title={current.title}
@@ -58,13 +74,13 @@ export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ articl
             type="button"
             className="video-poster-trigger"
             onClick={() => {
-              if (current.embedUrl) {
+              if (canPlayInline) {
                 setIsPlaying(true);
               } else {
                 window.open(current.url, '_blank', 'noopener,noreferrer');
               }
             }}
-            aria-label={`在本页直接播放：${current.title}`}
+            aria-label={`播放视频：${current.title}`}
           >
             <EditorialImage
               src={current.thumbnail || resolveSmartCoverImage(article)}
@@ -76,7 +92,7 @@ export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ articl
               <Play size={26} fill="currentColor" style={{ marginLeft: '3px' }} />
             </span>
             <span className="video-poster-badge">
-              点此直接在本页播放
+              {canPlayInline ? '点此直接在本页播放' : `点此直达 ${platformInfo.label} 播放这条视频`}
             </span>
           </button>
         )}
@@ -86,7 +102,7 @@ export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ articl
           {current.whyWatch && <p className="video-meta-why">{current.whyWatch}</p>}
 
           <div className="video-action-row">
-            {!isPlaying && current.embedUrl && (
+            {!isPlaying && canPlayInline && (
               <button
                 type="button"
                 className="btn btn-primary btn-sm"
@@ -94,18 +110,18 @@ export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ articl
                 onClick={() => setIsPlaying(true)}
               >
                 <Play size={13} fill="currentColor" />
-                页内直接播放
+                {isTweetEmbed ? '页内展开 X 视频' : '页内直接播放'}
               </button>
             )}
             <a
               href={current.url}
               target="_blank"
               rel="noreferrer"
-              className={`btn ${!isPlaying && current.embedUrl ? 'btn-subtle' : 'btn-primary'} btn-sm`}
+              className={`btn ${!isPlaying && canPlayInline ? 'btn-subtle' : 'btn-primary'} btn-sm`}
               style={{ flex: 1 }}
             >
               <ExternalLink size={13} />
-              在 {platformName} 播原片
+              在 {platformInfo.label} 播原片
             </a>
           </div>
         </div>
@@ -113,28 +129,32 @@ export const ArticleVideoSection: React.FC<ArticleVideoSectionProps> = ({ articl
 
       {directVideos.length > 1 && (
         <div className="video-extra-list">
-          {directVideos.map((v, idx) => (
-            <button
-              key={v.url}
-              type="button"
-              onClick={() => {
-                setActiveIdx(idx);
-                setIsPlaying(Boolean(v.embedUrl));
-              }}
-              className="video-extra-link"
-              style={{
-                background: idx === activeIdx ? 'var(--bg-accent-soft)' : 'transparent',
-                border: 'none',
-                padding: '6px 8px',
-                borderRadius: '8px',
-                textAlign: 'left',
-                cursor: 'pointer'
-              }}
-            >
-              <Play size={13} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>{v.title}</span>
-            </button>
-          ))}
+          {directVideos.map((v, idx) => {
+            const p = detectVideoPlatform(v.url, v.platform);
+            return (
+              <button
+                key={v.url}
+                type="button"
+                onClick={() => {
+                  setActiveIdx(idx);
+                  setIsPlaying(isDirectVideoFile(v.url) || Boolean(v.embedUrl));
+                }}
+                className="video-extra-link"
+                style={{
+                  background: idx === activeIdx ? 'var(--bg-accent-soft)' : 'transparent',
+                  border: 'none',
+                  padding: '6px 8px',
+                  borderRadius: '8px',
+                  textAlign: 'left',
+                  cursor: 'pointer'
+                }}
+              >
+                <Play size={13} style={{ color: 'var(--accent-primary)', flexShrink: 0 }} />
+                <span style={{ flex: 1 }}>{v.title}</span>
+                <span style={{ fontSize: '0.72rem', color: 'var(--ink-muted)' }}>{p.label}</span>
+              </button>
+            );
+          })}
         </div>
       )}
     </section>

@@ -241,6 +241,24 @@
                 "note": { "type": "string" }
               }
             }
+          },
+          "videos": {
+            "type": "array",
+            "description": "可选：真实核验的单条视频直链（支持 X/Twitter、YouTube/Shorts、B站、TikTok、抖音、小红书、Instagram、Vimeo、MP4直链及任意平台，严禁填搜索页链接）",
+            "items": {
+              "type": "object",
+              "required": ["title", "url"],
+              "properties": {
+                "title": { "type": "string" },
+                "url": { "type": "string", "format": "uri" },
+                "platform": { "type": "string", "description": "youtube / x / twitter / bilibili / tiktok / douyin / xiaohongshu / instagram / vimeo / direct / official 等任意平台标识" },
+                "embedUrl": { "type": "string", "format": "uri" },
+                "thumbnail": { "type": "string" },
+                "duration": { "type": "string" },
+                "channel": { "type": "string" },
+                "whyWatch": { "type": "string" }
+              }
+            }
           }
         }
       }

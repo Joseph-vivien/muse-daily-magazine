@@ -82,10 +82,25 @@ export interface SourceLink {
   note?: string;
 }
 
+export type VideoPlatform =
+  | 'youtube'
+  | 'bilibili'
+  | 'x'
+  | 'twitter'
+  | 'tiktok'
+  | 'douyin'
+  | 'xiaohongshu'
+  | 'instagram'
+  | 'vimeo'
+  | 'direct'
+  | 'official'
+  | 'other'
+  | string;
+
 export interface ArticleVideo {
   title: string;
   url: string;
-  platform: 'youtube' | 'bilibili' | 'official' | 'vimeo';
+  platform?: VideoPlatform;
   embedUrl?: string;
   thumbnail?: string;
   duration?: string;

@@ -706,22 +706,69 @@ const CURATED_DIRECT_VIDEOS: Record<string, ArticleVideo[]> = {
   ]
 };
 
+export function isDirectVideoFile(rawUrl: string): boolean {
+  return /\.(mp4|webm|mov|m4v|m3u8)(\?.*)?$/i.test(rawUrl.trim());
+}
+
+export function detectVideoPlatform(rawUrl: string, hint?: string): { id: string; label: string } {
+  const lower = (rawUrl || '').toLowerCase();
+  if (lower.includes('youtube.com') || lower.includes('youtu.be')) return { id: 'youtube', label: 'YouTube' };
+  if (lower.includes('x.com') || lower.includes('twitter.com')) return { id: 'x', label: 'X (Twitter)' };
+  if (lower.includes('bilibili.com') || lower.includes('b23.tv')) return { id: 'bilibili', label: 'B站' };
+  if (lower.includes('tiktok.com')) return { id: 'tiktok', label: 'TikTok' };
+  if (lower.includes('douyin.com')) return { id: 'douyin', label: '抖音' };
+  if (lower.includes('xiaohongshu.com') || lower.includes('xhslink.com')) return { id: 'xiaohongshu', label: '小红书' };
+  if (lower.includes('instagram.com')) return { id: 'instagram', label: 'Instagram' };
+  if (lower.includes('vimeo.com')) return { id: 'vimeo', label: 'Vimeo' };
+  if (isDirectVideoFile(rawUrl)) return { id: 'direct', label: '原片直链' };
+
+  const h = (hint || '').toLowerCase();
+  if (h === 'x' || h === 'twitter') return { id: 'x', label: 'X (Twitter)' };
+  if (h === 'youtube') return { id: 'youtube', label: 'YouTube' };
+  if (h === 'bilibili') return { id: 'bilibili', label: 'B站' };
+  if (h === 'tiktok') return { id: 'tiktok', label: 'TikTok' };
+  if (h === 'douyin') return { id: 'douyin', label: '抖音' };
+  if (h === 'xiaohongshu') return { id: 'xiaohongshu', label: '小红书' };
+  if (h === 'instagram') return { id: 'instagram', label: 'Instagram' };
+  if (h === 'vimeo') return { id: 'vimeo', label: 'Vimeo' };
+  return { id: h || 'official', label: '原片视频' };
+}
+
 export function extractEmbedUrl(rawUrl: string): string | undefined {
   try {
     const u = new URL(rawUrl);
-    if (u.hostname.includes('youtube.com') && u.searchParams.get('v')) {
-      const vid = u.searchParams.get('v');
-      return `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&playsinline=1&rel=0`;
+    const host = u.hostname.toLowerCase();
+
+    // YouTube 普通视频 + Shorts + youtu.be 短链
+    if (host.includes('youtube.com')) {
+      const v = u.searchParams.get('v');
+      if (v) return `https://www.youtube-nocookie.com/embed/${v}?autoplay=1&playsinline=1&rel=0`;
+      const shorts = u.pathname.match(/\/shorts\/([a-zA-Z0-9_-]{6,})/);
+      if (shorts) return `https://www.youtube-nocookie.com/embed/${shorts[1]}?autoplay=1&playsinline=1&rel=0`;
     }
-    if (u.hostname === 'youtu.be' && u.pathname.length > 1) {
+    if (host === 'youtu.be' && u.pathname.length > 1) {
       const vid = u.pathname.slice(1).split('/')[0];
       return `https://www.youtube-nocookie.com/embed/${vid}?autoplay=1&playsinline=1&rel=0`;
     }
-    if (u.hostname.includes('bilibili.com')) {
+
+    // Bilibili BV 视频
+    if (host.includes('bilibili.com')) {
       const m = u.pathname.match(/\/video\/(BV[a-zA-Z0-9]+)/);
       if (m) {
         return `https://player.bilibili.com/player.html?bvid=${m[1]}&high_quality=1&danmaku=0&autoplay=1`;
       }
+    }
+
+    // Vimeo 视频
+    if (host.includes('vimeo.com')) {
+      const m = u.pathname.match(/\/(\d{6,})/);
+      if (m) return `https://player.vimeo.com/video/${m[1]}?autoplay=1`;
+    }
+
+    // X / Twitter 官方视频推文内嵌卡片
+    if (host === 'x.com' || host.endsWith('.x.com') || host.includes('twitter.com')) {
+      const m = u.pathname.match(/\/status\/(\d{10,})/);
+      if (m) return `https://platform.twitter.com/embed/Tweet.html?id=${m[1]}&dnt=true`;
     }
   } catch {
     // ignore
@@ -730,16 +777,22 @@ export function extractEmbedUrl(rawUrl: string): string | undefined {
 }
 
 /**
- * 严格返回「真实可直连播放的视频列表」：绝不生成搜索页假链接
+ * 严格返回「真实可直连播放的视频列表」：
+ * 支持 X (Twitter)、YouTube、B站、TikTok、抖音、小红书、Instagram、Vimeo、MP4 直链等任意平台，
+ * 但严格过滤搜索结果页，绝不把搜索页伪装成视频链接！
  */
 export function resolveArticleVideos(article: Article): ArticleVideo[] {
   const fromArticle = (article.videos || [])
-    .filter((v) => !v.isSearchPortal && !v.url.includes('/search') && !v.url.includes('/results'))
-    .map((v) => ({
-      ...v,
-      embedUrl: v.embedUrl || extractEmbedUrl(v.url),
-      thumbnail: v.thumbnail || resolveSmartCoverImage(article)
-    }));
+    .filter((v) => !v.isSearchPortal && !/\/(search|results)(\?|$)/i.test(v.url))
+    .map((v) => {
+      const detected = detectVideoPlatform(v.url, v.platform);
+      return {
+        ...v,
+        platform: detected.id,
+        embedUrl: v.embedUrl || extractEmbedUrl(v.url),
+        thumbnail: v.thumbnail || resolveSmartCoverImage(article)
+      };
+    });
 
   if (fromArticle.length > 0) return fromArticle;
 

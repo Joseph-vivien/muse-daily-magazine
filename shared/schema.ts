@@ -83,7 +83,8 @@ export const ArticleVideoSchema = z.object({
     .string()
     .url('视频链接必须是有效的 http/https URL')
     .refine((u) => u.startsWith('http://') || u.startsWith('https://'), '仅支持 http 或 https 链接'),
-  platform: z.enum(['youtube', 'bilibili', 'official', 'vimeo']).default('youtube'),
+  /** 支持任意主流及小众视频平台：youtube / x / twitter / bilibili / tiktok / douyin / xiaohongshu / instagram / vimeo / direct / official 等 */
+  platform: z.string().min(1).optional().default('other'),
   embedUrl: z.string().url().optional(),
   thumbnail: z.string().optional(),
   duration: z.string().optional(),
