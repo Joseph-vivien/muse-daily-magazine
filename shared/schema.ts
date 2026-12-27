@@ -140,7 +140,7 @@ export const ArticleSchema = z.object({
   subtitle: z.string().optional(),
   summary: z.string().min(15, '导读摘要不能少于 15 个字符'),
   whatsappHook: z.string().max(120, 'WhatsApp 一句话导读建议不超过 120 字').optional(),
-  coverImage: z.string().min(1, '封面图片路径或 URL 不能为空'),
+  coverImage: z.string().optional().default('auto'),
   coverCaption: z.string().optional(),
   coverCredit: z.string().optional(),
   readingTimeMinutes: z.number().int().min(1).max(60),

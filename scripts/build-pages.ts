@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { DailyImportPayloadSchema, formatZodErrors } from '../shared/schema.js';
 import { generateDailyRecommendations } from '../shared/recommender.js';
+import { resolveSmartCoverImage } from '../shared/visualEnricher.js';
 import { DEFAULT_SUBSCRIBED_TOPICS } from '../shared/topics.js';
 import { buildWhatsAppDigest } from '../shared/whatsapp.js';
 import type { Article, DailyEdition, UserConfig } from '../shared/types.js';
@@ -105,7 +106,10 @@ function main() {
 
       customFileCount += 1;
       for (const art of parsed.data.articles) {
-        articleMap.set(art.id, art);
+        articleMap.set(art.id, {
+          ...art,
+          coverImage: resolveSmartCoverImage(art)
+        });
       }
 
       const edDate = parsed.data.edition?.date || parsed.data.articles[0].date;

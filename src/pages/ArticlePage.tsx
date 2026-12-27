@@ -25,6 +25,7 @@ import {
   Zap
 } from 'lucide-react';
 import type { Article, ArticleVisual, EpistemicTag } from '@shared/types';
+import { buildEnrichedArticleVisuals, resolveSmartCoverImage } from '@shared/visualEnricher';
 import { api, type ArticleDetailResponse } from '@/lib/api';
 import { EditorialImage } from '@/components/EditorialImage';
 import { EditorialVisualBlock } from '@/components/EditorialVisualBlock';
@@ -86,277 +87,6 @@ function renderScannableText(text: string): React.ReactNode {
     }
     return <React.Fragment key={idx}>{part}</React.Fragment>;
   });
-}
-
-const TOPIC_VISUAL_GALLERY: Record<string, Array<{ url: string; title: string; caption: string }>> = {
-  科技: [
-    {
-      url: '/images/inline-ai-grid-workspace.jpg',
-      title: '工作流实景：从黑盒走向清晰可控的界面网格',
-      caption: '现代工具把算法退到网格与参数之后，让创作者依然牢牢握住判断与审美主导权。'
-    },
-    {
-      url: '/images/cover-eink-reading.jpg',
-      title: '冷静科技细节：减少视觉噪音的专注界面',
-      caption: '相比全天候弹窗的喧闹屏幕，更克制的反射式与低干扰工具正在赢回重度思考者。'
-    },
-    {
-      url: '/images/cover-design-tactile.jpg',
-      title: '人机交互的材质感回归',
-      caption: '软硬件一体化设计越来越注重可触碰、可感知的确定反馈。'
-    },
-    {
-      url: '/images/cover-timber-arch.jpg',
-      title: '未来工作与数字生活空间的建筑化演进',
-      caption: '技术产品正从冷冰冰的工具变成融入自然光影与日常生活的温和基础设施。'
-    }
-  ],
-  设计: [
-    {
-      url: '/images/cover-design-tactile.jpg',
-      title: '工业细节：精密阻尼与材质肌理',
-      caption: '真正经得起十年使用的好设计，往往藏在手指触碰到的细微倒角与阻尼手感里。'
-    },
-    {
-      url: '/images/inline-ai-grid-workspace.jpg',
-      title: '设计系统的网格秩序与色板推演',
-      caption: '从排印字距到空间尺度，清晰的网格比例是高端审美背后的隐形骨架。'
-    },
-    {
-      url: '/images/cover-typography.jpg',
-      title: '纸本与数字排印的细腻呼应',
-      caption: '优秀排版就像水晶酒杯，让你毫不费力地沉入文字本身。'
-    },
-    {
-      url: '/images/inline-timber-clt-joinery.jpg',
-      title: '自然材料与现代制造工艺的结合',
-      caption: '温润材质与克制几何正在共同定义新一代可持续设计语言。'
-    }
-  ],
-  阅读: [
-    {
-      url: '/images/cover-bookshop.jpg',
-      title: '实体书架的偶遇魅力',
-      caption: '算法推荐擅长给出相似物，只有实体书桌与人工选书能带来跨领域的意外惊喜。'
-    },
-    {
-      url: '/images/cover-typography.jpg',
-      title: '慢阅读的版式留白与纸页节奏',
-      caption: '有封面、有封底、读完即可安心合上的有限性，是长文杂志最大的心理疗愈力。'
-    },
-    {
-      url: '/images/cover-eink-reading.jpg',
-      title: '专注批注与个人知识沉淀',
-      caption: '远离通知红点的二十分钟静心阅读，胜过两小时碎片化刷屏。'
-    },
-    {
-      url: '/images/cover-coffee-craft.jpg',
-      title: '城市第三空间的温和精神角落',
-      caption: '书店、咖啡与夜间沙龙正在重建都市人低压力的真实社区连接。'
-    }
-  ],
-  生活: [
-    {
-      url: '/images/cover-pocket-park.jpg',
-      title: '步行可达的日常树荫与微气候',
-      caption: '下楼五分钟就能坐进阳光和树荫里，比周末专门开车去郊野更能托住日常情绪。'
-    },
-    {
-      url: '/images/cover-coffee-craft.jpg',
-      title: '清晨桌面的一杯风土与日常仪式',
-      caption: '从产地风土到冲煮细节，微小的确凿仪式让人从忙碌里短暂抽离。'
-    },
-    {
-      url: '/images/cover-bookshop.jpg',
-      title: '温和清醒的夜间城市文化空间',
-      caption: '延长开放的书房与画廊，为上班族打开了酒吧和加班之外的新夜晚选择。'
-    },
-    {
-      url: '/images/cover-acoustics.jpg',
-      title: '空间光线与静谧声景对身心的修复',
-      caption: '环境的视觉留白与柔和声音，会在不知不觉间平复紧绷的神经节律。'
-    }
-  ],
-  旅行: [
-    {
-      url: '/images/inline-night-train-cabin.jpg',
-      title: '旅途中的私密移动空间',
-      caption: '精心设计的交通与宿处空间，让移动的过程本身变成一段值得期待的体验。'
-    },
-    {
-      url: '/images/inline-night-train-morning.jpg',
-      title: '清晨窗外的地理过渡与慢旅行节律',
-      caption: '不再只是两座相似机场间的瞬移，而是慢慢看见山谷、海岸与城镇苏醒。'
-    },
-    {
-      url: '/images/cover-setouchi.jpg',
-      title: '目的地美学与在地自然风光',
-      caption: '在游客散去后的清晨与黄昏留宿一晚，才能触摸到一座海岛或小城最真实的体温。'
-    },
-    {
-      url: '/images/cover-pocket-park.jpg',
-      title: '低碳、轻足迹的可持续出行文化',
-      caption: '负责任的旅行在欣赏风景的同时，也尊重当地社区日常与生态承载边界。'
-    }
-  ],
-  建筑: [
-    {
-      url: '/images/cover-timber-arch.jpg',
-      title: '现代木构空间的自然天光与温润秩序',
-      caption: '以工程木材替代高耗能钢筋水泥，正在重写城市高层与公共建筑的天际线气质。'
-    },
-    {
-      url: '/images/inline-timber-clt-joinery.jpg',
-      title: '精密构造：交叉层压木与钢木节点工艺',
-      caption: '工厂数控预制让现代木构像组装精密家具一样洁净、高效、低噪。'
-    },
-    {
-      url: '/images/cover-acoustics.jpg',
-      title: '空间材质与声学美学的融合',
-      caption: '曲木格栅与多孔界面既塑造了雕塑般的视觉张力，也柔化了大空间的刺耳混响。'
-    },
-    {
-      url: '/images/cover-setouchi.jpg',
-      title: '尊重自然地景与旧城肌理的克制建造',
-      caption: '最好的当代建筑从不喧宾夺主，而是把天空、海风与旧城记忆温柔请进室内。'
-    }
-  ],
-  声音与影像: [
-    {
-      url: '/images/cover-acoustics.jpg',
-      title: '曲木声学格栅：看得见的听觉设计',
-      caption: '声学建筑师用微穿孔木材与柔和曲面精准控制混响时间，让交谈清晰而不刺耳。'
-    },
-    {
-      url: '/images/cover-timber-arch.jpg',
-      title: '公共建筑中庭的声景与光影协同',
-      caption: '温和的自然材质与绿植能够有效吸收高频噪声，成为高密度城市的安静绿洲。'
-    },
-    {
-      url: '/images/cover-pocket-park.jpg',
-      title: '以自然风声与树影掩蔽都市底噪',
-      caption: '安静不是死寂，而是让令人放松的自然白噪声柔和覆盖远方车流。'
-    },
-    {
-      url: '/images/cover-design-tactile.jpg',
-      title: '声纹与阻尼：微观尺度的感官工程',
-      caption: '从音乐厅到一枚机械旋钮的回弹声，听觉质感正在成为高端设计的新分水岭。'
-    }
-  ],
-  科学与生态: [
-    {
-      url: '/images/cover-ocean-fiber.jpg',
-      title: '广袤深海：地球最后一片监测盲区',
-      caption: '地球七成表面被海洋覆盖，新型传感网络正帮助人类以前所未有的精度倾听深海脉动。'
-    },
-    {
-      url: '/images/cover-setouchi.jpg',
-      title: '海岸线防灾与海洋生态保护走廊',
-      caption: '提前几十秒捕捉海底震波、静默追踪鲸群迁徙，科技正在更温柔地守护海洋生命。'
-    },
-    {
-      url: '/images/cover-timber-arch.jpg',
-      title: '低碳材料与城市气候韧性实验',
-      caption: '从海洋观测到绿色建造，科学进步正加速转化为日常可感知的可持续实践。'
-    },
-    {
-      url: '/images/cover-pocket-park.jpg',
-      title: '与自然共生的长期生态账本',
-      caption: '真正的生态创新既经得起实验室验证，也经得起全生命周期的环境审计。'
-    }
-  ]
-};
-
-/**
- * 高密度画报级图文编排器：
- * 确保全站 100% 每一篇深度专题（包括内置 20 篇和未来 Muse 每日新文）从开头到结尾
- * 每隔 1–2 个章节都有实景摄影图 / 双图画廊 / 左图右文分栏 / SVG 信息图解，绝不再出现连翻几屏纯文字。
- */
-function resolveArticleVisuals(article: Article): ArticleVisual[] {
-  const provided = [...(article.sections.visuals || [])];
-  const pool = (TOPIC_VISUAL_GALLERY[article.topic] || TOPIC_VISUAL_GALLERY['设计']).filter(
-    (p) => p.url !== article.coverImage && !provided.some((v) => v.imageUrl === p.url || v.secondaryImageUrl === p.url)
-  );
-  const pick = (i: number) => pool[i % Math.max(1, pool.length)] || {
-    url: '/images/cover-typography.jpg',
-    title: `${article.topic}视觉场景参照`,
-    caption: `围绕「${article.subtopics[0] || article.topic}」的现实场景对照。`
-  };
-
-  const occupied = new Set(provided.map((v) => v.placement));
-  let cursor = 0;
-
-  // 若文章尚未配置足够插图，自动按黄金画报节奏补足至 4-5 组（覆盖前、中、后全流程）
-  if (!occupied.has('after_facts')) {
-    const a = pick(cursor++);
-    const b = pick(cursor++);
-    provided.push({
-      placement: 'after_facts',
-      kind: 'photo',
-      layout: 'dual',
-      title: `现场图景：一眼看懂「${article.subtopics[0] || article.topic}」的现实切面`,
-      imageUrl: a.url,
-      caption: a.caption,
-      secondaryImageUrl: b.url,
-      secondaryCaption: b.caption,
-      credit: 'Editorial Visual Plate'
-    });
-    occupied.add('after_facts');
-  }
-
-  if (!occupied.has('after_timeline') && provided.length < 4) {
-    const p = pick(cursor++);
-    provided.push({
-      placement: 'after_timeline',
-      kind: 'photo',
-      layout: 'split',
-      title: p.title,
-      imageUrl: p.url,
-      caption: p.caption,
-      credit: 'Field Reference'
-    });
-    occupied.add('after_timeline');
-  }
-
-  if (!occupied.has('after_causes')) {
-    provided.push({
-      placement: 'after_causes',
-      kind: 'diagram',
-      diagramKey: 'auto-flow',
-      title: `一图看懂：${article.topic}专题的因果脉络与多方走向`,
-      caption: '把全文起因转折、深层推手、两派交锋与未来走向凝练为一张结构图，扫一眼即懂全局。'
-    });
-    occupied.add('after_causes');
-  }
-
-  if (!occupied.has('after_perspectives') && !occupied.has('after_highlights') && provided.length < 5) {
-    const p = pick(cursor++);
-    provided.push({
-      placement: 'after_perspectives',
-      kind: 'photo',
-      layout: 'split',
-      title: `延伸场景 · ${p.title}`,
-      imageUrl: p.url,
-      caption: p.caption,
-      credit: 'Editorial Archive'
-    });
-    occupied.add('after_perspectives');
-  }
-
-  if (!occupied.has('after_impacts') && !occupied.has('after_outlook')) {
-    const p = pick(cursor++);
-    provided.push({
-      placement: 'after_impacts',
-      kind: 'photo',
-      layout: 'wide',
-      title: `未来图景：当「${article.subtopics[0] || article.topic}」走入日常生活`,
-      imageUrl: p.url,
-      caption: p.caption,
-      credit: 'Editorial Outlook Plate'
-    });
-  }
-
-  return provided;
 }
 
 /**
@@ -560,7 +290,10 @@ export const ArticlePage: React.FC = () => {
 
   const keyMetrics = useMemo(() => (detail ? deriveKeyMetrics(detail.article) : []), [detail]);
   const featuredQuote = useMemo(() => (detail ? pickFeaturedQuote(detail.article) : null), [detail]);
-  const resolvedVisuals = useMemo(() => (detail ? resolveArticleVisuals(detail.article) : []), [detail]);
+  const resolvedVisuals = useMemo(
+    () => (detail ? buildEnrichedArticleVisuals(detail.article) : []),
+    [detail]
+  );
   const visualsAt = (placement: ArticleVisual['placement']) =>
     resolvedVisuals.filter((v) => v.placement === placement);
 
@@ -692,7 +425,11 @@ export const ArticlePage: React.FC = () => {
       {/* 大幅杂志封面摄影 */}
       <figure className="article-cover-figure" style={{ marginBottom: '1.6rem' }}>
         <div className="editorial-photo-frame">
-          <EditorialImage src={article.coverImage} alt={article.title} topic={article.topic} />
+          <EditorialImage
+            src={resolveSmartCoverImage(article)}
+            alt={article.title}
+            topic={article.topic}
+          />
         </div>
         {(article.coverCaption || article.coverCredit) && (
           <figcaption className="article-cover-caption">

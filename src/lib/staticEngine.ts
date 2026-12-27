@@ -16,6 +16,7 @@ import type {
   UserConfig
 } from '@shared/types';
 import { buildWhatsAppDigest } from '@shared/whatsapp';
+import { resolveSmartCoverImage } from '@shared/visualEnricher';
 import { detectCurrentSiteBaseUrl, resolveAssetUrl } from './assets';
 
 /**
@@ -431,7 +432,8 @@ export const staticApi = {
     let importedCount = 0;
     let updatedCount = 0;
 
-    for (const art of parsed.data.articles) {
+    for (const rawArt of parsed.data.articles) {
+      const art = { ...rawArt, coverImage: resolveSmartCoverImage(rawArt) };
       const idx = customArticles.findIndex((a) => a.id === art.id);
       if (idx >= 0) {
         customArticles[idx] = art;

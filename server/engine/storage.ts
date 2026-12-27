@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { DEFAULT_SUBSCRIBED_TOPICS } from '../../shared/topics.js';
+import { resolveSmartCoverImage } from '../../shared/visualEnricher.js';
 import type {
   Article,
   DailyEdition,
@@ -272,6 +273,7 @@ export class MagazineStore {
     for (const incoming of payload.articles) {
       const normalized: Article = {
         ...incoming,
+        coverImage: resolveSmartCoverImage(incoming),
         createdAt: incoming.createdAt || new Date().toISOString()
       };
       const idx = this.state.articles.findIndex((a) => a.id === normalized.id);
