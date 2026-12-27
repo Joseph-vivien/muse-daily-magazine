@@ -449,12 +449,20 @@ export function resolveSmartCoverImage(
 }
 
 /**
- * 画报级高密度图文编排器（7 大全章节插槽覆盖，每篇完整长文呈现 8–10 处不同角度的实景画面与图解）：
- * - 优先保留文章自带的定制 visuals
- * - 自动按文章关键词所属精准图集补齐全部空缺视觉节奏点，确保绝不跨题材串图，且绝不连翻两屏无图
+ * 画报级图文编排器（严格防串图污染版）：
+ * - 对所有真实每日文章（isDemo === false）：只展示文章自身携带的真实相关新闻配图，
+ *   绝不硬塞内置演示素材图（如设计工作台、咖啡馆、字体排版等与正文毫不相干的图和假图注），
+ *   彻底杜绝读者读到一半被无关配图打断逻辑！
+ * - 对内置演示样刊（isDemo === true）：保留量身定制的 3 处关键实景图，节奏克制不轰炸。
  */
 export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
   const provided = [...(article.sections.visuals || [])];
+
+  // 真实每日新闻：宁缺毋滥，绝不塞入无关的本地演示摄影包与假图注！
+  if (article.isDemo === false) {
+    return provided;
+  }
+
   const pack = matchVisualPack(article);
 
   const usedUrls = new Set<string>([article.coverImage]);
@@ -464,7 +472,6 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
     if (v.tertiaryImageUrl) usedUrls.add(v.tertiaryImageUrl);
   }
 
-  // 优先挑未出现过的同题材图片，用完后按顺序循环补足
   const freshPhotos = pack.photos.filter((p) => !usedUrls.has(p.url));
   const orderedPool = [...freshPhotos, ...pack.photos];
   let cursor = 0;
@@ -474,12 +481,10 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
     return picked;
   };
 
-  const occupied = new Set(provided.map((v) => v.placement));
   const hasPhotoAt = (p: ArticleVisual['placement']) =>
     provided.some((v) => v.placement === p && v.kind === 'photo');
 
-  // 插槽 1（第 01 章「到底发生了什么」后）：强制保证必有一组双图实景画廊！
-  // 即使文章原数据在 after_facts 放了 diagram，也额外前置补齐实景照片，杜绝前两屏无图
+  // 演示样刊克制补充 3 处紧扣主题的实景图（不再插入半途剧透图或 10 张轰炸）
   if (!hasPhotoAt('after_facts')) {
     const a = nextPhoto();
     const b = nextPhoto();
@@ -494,10 +499,8 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
       secondaryCaption: b.caption,
       credit: a.credit || '现场实景'
     });
-    occupied.add('after_facts');
   }
 
-  // 插槽 2（第 02 章「完整来龙去脉」后）：通栏宽幅场景大片
   if (!hasPhotoAt('after_timeline')) {
     const p = nextPhoto();
     provided.push({
@@ -509,24 +512,12 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
       caption: p.caption,
       credit: p.credit || '实景纪实'
     });
-    occupied.add('after_timeline');
   }
 
-  // 插槽 3（第 03 章「深层原因」后）：一图看懂脉络卡片 + 场景照
-  if (!occupied.has('after_causes')) {
-    provided.push({
-      placement: 'after_causes',
-      kind: 'diagram',
-      diagramKey: 'auto-flow',
-      title: `一图看懂：${article.topic}专题的核心脉络`,
-      caption: '把全文起因、推手、两派分歧与未来走向浓缩成四格直观卡片。'
-    });
-    occupied.add('after_causes');
-  }
-  if (!hasPhotoAt('after_causes')) {
+  if (!hasPhotoAt('after_perspectives')) {
     const p = nextPhoto();
     provided.push({
-      placement: 'after_causes',
+      placement: 'after_perspectives',
       kind: 'photo',
       layout: 'wide',
       title: p.title,
@@ -534,57 +525,6 @@ export function buildEnrichedArticleVisuals(article: Article): ArticleVisual[] {
       caption: p.caption,
       credit: p.credit || '深度实景'
     });
-  }
-
-  // 插槽 4（第 04 章「多方观点」后）：实景双图对照
-  if (!hasPhotoAt('after_perspectives')) {
-    const a = nextPhoto();
-    const b = nextPhoto();
-    provided.push({
-      placement: 'after_perspectives',
-      kind: 'photo',
-      layout: 'dual',
-      title: `正反对照现场：${a.title}`,
-      imageUrl: a.url,
-      caption: a.caption,
-      secondaryImageUrl: b.url,
-      secondaryCaption: b.caption
-    });
-    occupied.add('after_perspectives');
-  }
-
-  // 插槽 5（第 05 章「深度盘点」后）：高清细节照
-  if (!hasPhotoAt('after_highlights')) {
-    const p = nextPhoto();
-    provided.push({
-      placement: 'after_highlights',
-      kind: 'photo',
-      layout: 'wide',
-      title: `细节定格 · ${p.title}`,
-      imageUrl: p.url,
-      caption: p.caption
-    });
-    occupied.add('after_highlights');
-  }
-
-  // 插槽 6（第 06 章「影响分析」后）：三联实景横滑画廊
-  if (!hasPhotoAt('after_impacts')) {
-    const a = pack.photos[0] || nextPhoto();
-    const b = pack.photos[1] || nextPhoto();
-    const c = pack.photos[2] || nextPhoto();
-    provided.push({
-      placement: 'after_impacts',
-      kind: 'photo',
-      layout: 'triptych',
-      title: `三幕实景速览：从现场到日常`,
-      imageUrl: a.url,
-      caption: a.title,
-      secondaryImageUrl: b.url,
-      secondaryCaption: b.title,
-      tertiaryImageUrl: c.url,
-      tertiaryCaption: c.title
-    });
-    occupied.add('after_impacts');
   }
 
   return provided;

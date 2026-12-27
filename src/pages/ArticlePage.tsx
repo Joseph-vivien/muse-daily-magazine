@@ -31,7 +31,7 @@ import type { Article, ArticleVisual, ThemeId } from '@shared/types';
 import { buildEnrichedArticleVisuals, resolveSmartCoverImage } from '@shared/visualEnricher';
 import { api, type ArticleDetailResponse } from '@/lib/api';
 import { useTheme } from '@/context/ThemeContext';
-import { renderHighlightedText, splitMobileParagraphs } from '@/lib/editorialHighlight';
+import { renderHighlightedText } from '@/lib/editorialHighlight';
 import { EditorialImage } from '@/components/EditorialImage';
 import { EditorialVisualBlock } from '@/components/EditorialVisualBlock';
 import { ArticleVideoSection } from '@/components/ArticleVideoSection';
@@ -130,6 +130,45 @@ function buildMuseFollowUpQuestions(article: Article): string[] {
   ];
 }
 
+/**
+ * 从本篇真实关键事实与核心盘点里自动提炼 2–4 个最具视觉冲击力的真实数字指标卡，
+ * 既能让读者 3 秒扫清硬核证据，又 100% 紧扣本篇主题、绝不跑偏。
+ */
+function extractKeyStatCards(article: Article): Array<{ stat: string; label: string }> {
+  const candidates: Array<{ stat: string; label: string }> = [];
+  const seen = new Set<string>();
+  const metricRegex = /(\d+(?:[.,]\d+)?\s*(?:%|万亿|亿美元|亿元|万人|万条|万|亿|倍|Gbps|GB|层|段|个|家|座|年|小时|分钟|天))/;
+
+  const tryAdd = (rawText: string, explicitTitle?: string) => {
+    const clean = (rawText || '').trim();
+    if (!clean) return;
+    const match = clean.match(metricRegex);
+    if (!match) return;
+    const stat = match[1].replace(/\s+/g, '');
+    if (seen.has(stat)) return;
+    // 跳过年份（如 2025年、2026年）避免充数
+    if (/^20\d{2}年$/.test(stat)) return;
+    seen.add(stat);
+    let label = (explicitTitle || clean).replace(/^[「『"']|[」』"']$/g, '').trim();
+    if (label.length > 26) {
+      label = `${label.slice(0, 25)}…`;
+    }
+    candidates.push({ stat, label });
+  };
+
+  for (const item of article.sections.deepHighlights.items) {
+    tryAdd(`${item.title} ${item.detail}`, item.title);
+    if (candidates.length >= 4) break;
+  }
+  if (candidates.length < 4) {
+    for (const fact of article.sections.whatHappened.keyFacts) {
+      tryAdd(fact);
+      if (candidates.length >= 4) break;
+    }
+  }
+  return candidates.slice(0, 4);
+}
+
 export const ArticlePage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { theme, setTheme, autoSystemDark, setAutoSystemDark, themes } = useTheme();
@@ -142,6 +181,7 @@ export const ArticlePage: React.FC = () => {
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedPromptIdx, setCopiedPromptIdx] = useState<number | null>(null);
   const [showExplore, setShowExplore] = useState(false);
+  const [showMuseFollowUps, setShowMuseFollowUps] = useState(false);
 
   // 三档阅读模式：默认「30秒简报（1屏看完，零压迫感！）」/「60秒图卡」/「完整深度版」
   const [viewMode, setViewMode] = useState<'brief' | 'cards' | 'deep'>('brief');
@@ -242,7 +282,7 @@ export const ArticlePage: React.FC = () => {
     setExpandedBlocks((prev) => ({ ...prev, [key]: !prev[key] }));
   };
 
-  const isExpanded = (key: string) => viewMode === 'deep' || Boolean(expandedBlocks[key]);
+  const isExpanded = (key: string) => Boolean(expandedBlocks[key]);
 
   const handleCopyShareUrl = async () => {
     try {
@@ -289,6 +329,11 @@ export const ArticlePage: React.FC = () => {
   const visualsAt = (placement: ArticleVisual['placement']) =>
     resolvedVisuals.filter((v) => v.placement === placement);
 
+  const keyStatCards = useMemo(
+    () => (detail ? extractKeyStatCards(detail.article) : []),
+    [detail]
+  );
+
   if (loading) {
     return (
       <div style={{ padding: '4rem 0', textAlign: 'center', color: 'var(--ink-muted)' }}>
@@ -316,38 +361,44 @@ export const ArticlePage: React.FC = () => {
   const turningPoint =
     sec.timeline.find((t) => t.significance === 'turning_point') || sec.timeline[sec.timeline.length - 1];
 
-  // 为「60 秒横滑图卡（小红书式翻页）」组装 5 张满图高重点卡片
+  // 为「60 秒横滑图卡」组装 5 张紧扣本篇因果逻辑的卡片（真实无配图文章使用清爽杂志大字板，绝不强套无关假图！）
+  const hasRealMultiPhotos = storyDeckPhotos.length >= 3;
   const storyDeckCards = [
     {
       step: '01 / 05 · 核心结论',
       photo: storyDeckPhotos[0],
+      usePhoto: true,
       headline: article.whatsappHook || article.summary,
       sub: sec.whatHappened.keyFacts[0] || ''
     },
     {
       step: '02 / 05 · 关键事实',
-      photo: storyDeckPhotos[1] || storyDeckPhotos[0],
+      photo: hasRealMultiPhotos ? storyDeckPhotos[1] : undefined,
+      usePhoto: hasRealMultiPhotos,
       headline: sec.whatHappened.keyFacts[1] || sec.whatHappened.keyFacts[0],
-      sub: sec.whatHappened.keyFacts[2] || sec.whatHappened.lead.slice(0, 66)
+      sub: sec.whatHappened.keyFacts[2] || article.summary
     },
     {
-      step: `03 / 05 · 关键转折 (${turningPoint?.date || '近期'})`,
-      photo: storyDeckPhotos[2] || storyDeckPhotos[0],
-      headline: turningPoint?.title || sec.deepCauses[0]?.factor || '',
-      sub: extractFirstSentence(turningPoint?.description || sec.deepCauses[0]?.explanation || '', 66).head
+      step: '03 / 05 · 为什么会这样',
+      photo: hasRealMultiPhotos ? storyDeckPhotos[2] : undefined,
+      usePhoto: hasRealMultiPhotos,
+      headline: sec.deepCauses[0]?.factor || turningPoint?.title || '',
+      sub: sec.deepCauses[0]?.explanation || turningPoint?.description || ''
     },
     {
-      step: '04 / 05 · 最犀利交锋',
-      photo: storyDeckPhotos[3] || storyDeckPhotos[1] || storyDeckPhotos[0],
-      headline: featuredQuote?.text || sec.perspectives.controversySummary,
-      sub: sec.perspectives.controversySummary
+      step: '04 / 05 · 争议焦点',
+      photo: hasRealMultiPhotos ? storyDeckPhotos[3] || storyDeckPhotos[1] : undefined,
+      usePhoto: hasRealMultiPhotos,
+      headline: sec.perspectives.controversySummary,
+      sub: featuredQuote?.text || ''
     },
     {
       step: '05 / 05 · 与你何干',
-      photo: storyDeckPhotos[4] || storyDeckPhotos[2] || storyDeckPhotos[0],
-      headline: extractFirstSentence(sec.impacts.individuals, 68).head,
+      photo: hasRealMultiPhotos ? storyDeckPhotos[4] || storyDeckPhotos[2] : undefined,
+      usePhoto: hasRealMultiPhotos,
+      headline: sec.impacts.individuals,
       sub: sec.futureOutlook.scenarios[0]
-        ? `未来走向（${sec.futureOutlook.scenarios[0].timeframe}）：${sec.futureOutlook.scenarios[0].scenario}`
+        ? `接下来（${sec.futureOutlook.scenarios[0].timeframe}）：${sec.futureOutlook.scenarios[0].scenario}`
         : ''
     }
   ];
@@ -372,12 +423,10 @@ export const ArticlePage: React.FC = () => {
   };
 
   const tocItems = [
-    { href: '#section-video', label: '🎬 现场实拍视频与双图' },
-    { href: '#section-timeline', label: '01 来龙去脉（横滑卡片）' },
-    { href: '#section-causes', label: '02 为什么会这样' },
-    { href: '#section-perspectives', label: '03 两派怎么吵' },
-    { href: '#section-impacts', label: '04 核心数据与你何干' },
-    { href: '#section-outlook', label: '05 未来走向与来源' }
+    { href: '#step-facts', label: '01 发生了什么（事实、数字与时间线）' },
+    { href: '#step-causes', label: '02 为什么会这样（背后原因）' },
+    { href: '#step-perspectives', label: '03 争议焦点（两派怎么看）' },
+    { href: '#step-impacts', label: '04 与你何干 & 接下来怎么走' }
   ];
 
   const issueLabel =
@@ -589,22 +638,29 @@ export const ArticlePage: React.FC = () => {
         </div>
       )}
 
-      {/* 🃏 60 秒小红书式横滑图卡模式（每张卡 = 1 张高清大图 + 1 句大字重点） */}
+      {/* 🃏 60 秒横滑逻辑图卡模式（每张卡严格对应一个逻辑步骤，无配图时用高质感杂志大字卡，绝不硬套无关假图） */}
       {viewMode === 'cards' && (
         <section style={{ marginBottom: '22px' }} aria-label="60秒横滑图解卡">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <span className="kicker">左右划 5 张图卡，1 分钟看懂</span>
+            <span className="kicker">左右划 5 张卡，顺着逻辑 1 分钟看懂</span>
             <span className="swipe-hint-pill">左滑翻卡 →</span>
           </div>
           <div className="story-deck-carousel">
             {storyDeckCards.map((card, idx) => (
               <div key={idx} className="story-deck-card">
-                <div className="story-deck-photo">
-                  <EditorialImage src={card.photo} alt={card.step} topic={article.topic} />
-                  <span className="m-glass-tag" style={{ position: 'absolute', left: '12px', top: '12px' }}>
-                    {card.step}
-                  </span>
-                </div>
+                {card.usePhoto && card.photo ? (
+                  <div className="story-deck-photo">
+                    <EditorialImage src={card.photo} alt={card.step} topic={article.topic} />
+                    <span className="m-glass-tag" style={{ position: 'absolute', left: '12px', top: '12px' }}>
+                      {card.step}
+                    </span>
+                  </div>
+                ) : (
+                  <div className={`story-deck-typo-head tone-${idx % 4}`}>
+                    <span className="story-deck-step-pill">{card.step}</span>
+                    <span className="story-deck-big-idx">0{idx + 1}</span>
+                  </div>
+                )}
                 <div className="story-deck-body">
                   <h3 className="story-deck-headline">{renderHighlightedText(card.headline)}</h3>
                   {card.sub && <p className="story-deck-sub">{renderHighlightedText(card.sub)}</p>}
@@ -626,255 +682,99 @@ export const ArticlePage: React.FC = () => {
         </section>
       )}
 
-      {/* 📖 完整深度详情（只有用户主动点开「展开完整详情」才呈现，绝不默认轰炸长文字！） */}
+      {/* 📖 完整深度详情：按人类自然思考的「4 步因果主线」一气呵成推进，零无关假图打断！ */}
       {viewMode === 'deep' && (
       <>
-      <div id="section-video">
-        <ArticleVideoSection article={article} />
-        {visualsAt('after_facts').map((v, i) => (
-          <EditorialVisualBlock key={`af-${i}`} visual={v} article={article} />
-        ))}
-      </div>
+      {/* 顶部「4 步阅读逻辑路线图」：一眼看穿全文主线，随时知道自己读到哪一步 */}
+      <nav className="logic-roadmap-card" aria-label="本文 4 步逻辑主线">
+        <div className="logic-roadmap-head">
+          <span className="kicker">本文阅读主线 · 按顺序 4 步看透</span>
+          <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>点任意一步直达</span>
+        </div>
+        <div className="logic-roadmap-grid">
+          <a href="#step-facts" className="logic-roadmap-step">
+            <span className="logic-step-num">01</span>
+            <div>
+              <strong>发生了什么</strong>
+              <span>核心事实与时间线</span>
+            </div>
+          </a>
+          <a href="#step-causes" className="logic-roadmap-step">
+            <span className="logic-step-num">02</span>
+            <div>
+              <strong>为什么这样</strong>
+              <span>{sec.deepCauses.length} 个深层推手</span>
+            </div>
+          </a>
+          <a href="#step-perspectives" className="logic-roadmap-step">
+            <span className="logic-step-num">03</span>
+            <div>
+              <strong>两派争什么</strong>
+              <span>核心分歧与证据</span>
+            </div>
+          </a>
+          <a href="#step-impacts" className="logic-roadmap-step">
+            <span className="logic-step-num">04</span>
+            <div>
+              <strong>影响与走向</strong>
+              <span>与你何干及未来</span>
+            </div>
+          </a>
+        </div>
+      </nav>
+
+      {/* 仅有真实对题视频时展示 */}
+      <ArticleVideoSection article={article} />
 
       <div className={`zen-article-body font-${fontSize}`}>
-        {/* 第 2 屏：01 来龙去脉（彻底改成横向卡片滑块 + 唯一转折大字结论，不再糊满文字！） */}
-        <section id="section-timeline" className="zen-chapter">
+        {/* ================================================================
+            第 01 幕：到底发生了什么？（导语 + 硬核数字看板 + 核心事实 + 关键细节 + 时间线）
+            先把「事实全貌」一次讲清，彻底消灭读着读着突然缺前提的断层！
+           ================================================================ */}
+        <section id="step-facts" className="zen-chapter" style={{ borderTop: 'none', paddingTop: '6px' }}>
           <div className="zen-chapter-head">
             <h2 className="zen-chapter-title">
               <span className="zen-chapter-num">01</span>
-              <span>事情怎么演变到今天？</span>
+              <span>到底发生了什么？</span>
             </h2>
-            <span className="swipe-hint-pill">左滑看 {sec.timeline.length} 步 →</span>
+            <span className="epistemic-pill fact">已证实事实</span>
           </div>
 
-          {turningPoint && (
-            <div className="chapter-anchor-statement">
-              关键转折（{turningPoint.date}）：{turningPoint.title}
-            </div>
-          )}
+          <p className="chapter-transition-note">
+            先看清这件事的完整经过与关键证据：
+          </p>
 
-          {/* 横向滑卡时间轴：只占 1/3 屏高度，清清爽爽！ */}
-          <div className="timeline-swipe-row" role="region" aria-label="关键时间节点">
-            {sec.timeline.map((node, idx) => {
-              const isTurn = node.significance === 'turning_point';
-              const shortDesc = extractFirstSentence(node.description, 56);
-              return (
-                <div key={idx} className={`timeline-swipe-card ${isTurn ? 'is-turning' : ''}`}>
-                  <div className="timeline-year-badge">
-                    <span>{node.date}</span>
-                    {node.significance && (
-                      <span className={`bucket-badge ${isTurn ? 'core' : ''}`}>
-                        {SIGNIFICANCE_LABELS[node.significance] || node.significance}
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="timeline-card-title">{node.title}</h3>
-                  <p className="timeline-card-desc">
-                    {renderHighlightedText(viewMode === 'deep' ? node.description : shortDesc.head)}
-                  </p>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* 完整事件背景默认优雅收起，想细读再点开 */}
-          {!isExpanded('facts-lead') ? (
-            <button type="button" className="detail-toggle-btn" onClick={() => toggleBlock('facts-lead')}>
-              <span>查看完整事件背景与细节原文</span>
-              <ChevronDown size={16} />
-            </button>
-          ) : (
-            <div className="detail-expanded-box">
-              {splitMobileParagraphs(sec.whatHappened.lead).map((p, idx) => (
-                <p key={idx} style={{ margin: idx === 0 ? '0 0 0.75em' : 0 }}>
-                  {renderHighlightedText(p)}
-                </p>
-              ))}
-              {viewMode !== 'deep' && (
-                <button
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  style={{ paddingLeft: 0, marginTop: '6px', color: 'var(--accent-primary)' }}
-                  onClick={() => toggleBlock('facts-lead')}
-                >
-                  <ChevronUp size={14} /> 收起背景原文
-                </button>
-              )}
-            </div>
-          )}
-
-          {visualsAt('after_timeline').map((v, i) => (
-            <EditorialVisualBlock key={`at-${i}`} visual={v} article={article} />
-          ))}
-        </section>
-
-        {/* 第 3 屏：02 为什么会这样？（大字标题抓重点 + 展开细节 + 一图看懂 + 实景图） */}
-        <section id="section-causes" className="zen-chapter">
-          <div className="zen-chapter-head">
-            <h2 className="zen-chapter-title">
-              <span className="zen-chapter-num">02</span>
-              <span>背后的真正推手</span>
-            </h2>
-            <span className="epistemic-pill analysis">{sec.deepCauses.length} 个核心原因</span>
-          </div>
-
-          <div className="causes-stack">
-            {sec.deepCauses.map((cause, idx) => {
-              const key = `cause-${idx}`;
-              const short = extractFirstSentence(cause.explanation, 58);
-              const open = isExpanded(key);
-              return (
-                <div key={idx} className="cause-block">
-                  <div className="cause-head">
-                    <h4>
-                      <span style={{ color: 'var(--accent-primary)', marginRight: '6px' }}>0{idx + 1}</span>
-                      {cause.factor}
-                    </h4>
-                    {cause.stakeholder && <span className="bucket-badge">{cause.stakeholder}</span>}
-                  </div>
-                  <p style={{ margin: 0, fontSize: '0.92em', lineHeight: 1.66, color: 'var(--ink-secondary)' }}>
-                    {renderHighlightedText(open ? cause.explanation : short.head)}
-                  </p>
-                  {short.hasMore && viewMode !== 'deep' && (
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ paddingLeft: 0, marginTop: '4px', fontSize: '0.8rem', color: 'var(--accent-primary)' }}
-                      onClick={() => toggleBlock(key)}
-                    >
-                      {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      {open ? '收起' : '展开深层逻辑'}
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          {visualsAt('after_causes').map((v, i) => (
-            <EditorialVisualBlock key={`ac-${i}`} visual={v} article={article} />
-          ))}
-        </section>
-
-        {/* 中场超大金句卡（一眼定格最有冲突感的观点！） */}
-        {featuredQuote && (
-          <aside className="editorial-interlude" aria-label="核心金句">
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-              <span className="kicker">一句点破</span>
-              <button
-                type="button"
-                className="btn btn-subtle btn-sm"
-                onClick={() =>
-                  setQuoteCardTarget({
-                    text: featuredQuote.text,
-                    source: `${featuredQuote.stance} · ${featuredQuote.holder}`
-                  })
-                }
-              >
-                <Sparkles size={13} />
-                做成分享图
-              </button>
-            </div>
-            <blockquote className="editorial-interlude-quote">{featuredQuote.text}</blockquote>
-            <div style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-              —— {featuredQuote.stance} · {featuredQuote.holder}
-            </div>
-          </aside>
-        )}
-
-        {/* 第 4 屏：03 两派怎么吵？（大字争议结论 + VS 金句擂台 + 双图实景） */}
-        <section id="section-perspectives" className="zen-chapter" style={{ borderTop: 'none', paddingTop: '6px' }}>
-          <div className="zen-chapter-head">
-            <h2 className="zen-chapter-title">
-              <span className="zen-chapter-num">03</span>
-              <span>两派在争什么？</span>
-            </h2>
-            <span className="epistemic-pill analysis">正反交锋</span>
-          </div>
-
+          {/* 清晰大白话总起导语 */}
           <div className="chapter-anchor-statement">
-            {renderHighlightedText(sec.perspectives.controversySummary)}
+            {renderHighlightedText(article.summary)}
           </div>
 
-          <div className="vs-arena-grid">
-            {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => {
-              const key = `vp-${idx}`;
-              const open = isExpanded(key);
-              const shortArg = extractFirstSentence(vp.argument, 58);
-              return (
-                <React.Fragment key={idx}>
-                  {idx === 1 && (
-                    <div className="vs-badge-col">
-                      <span className="vs-circle">VS</span>
-                    </div>
-                  )}
-                  <div className={`arena-side ${idx === 0 ? 'side-a' : 'side-b'}`}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px' }}>
-                      <span className="kicker">{vp.stance}</span>
-                      <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>{vp.holder}</span>
-                    </div>
-                    {vp.quote && <blockquote className="editorial-quote">{vp.quote}</blockquote>}
-                    <p style={{ margin: 0, fontSize: '0.92em', color: 'var(--ink-secondary)' }}>
-                      {renderHighlightedText(open ? vp.argument : shortArg.head)}
-                    </p>
-
-                    <button
-                      type="button"
-                      className="btn btn-ghost btn-sm"
-                      style={{ alignSelf: 'flex-start', paddingLeft: 0, fontSize: '0.8rem', color: 'var(--accent-primary)' }}
-                      onClick={() => toggleBlock(key)}
-                    >
-                      {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-                      {open ? '收起论据与证据' : '展开详细论据与证据'}
-                    </button>
-
-                    {open && (
-                      <div
-                        style={{
-                          padding: '10px 12px',
-                          background: 'var(--bg-page)',
-                          borderRadius: 'var(--radius-sm)',
-                          fontSize: '0.84rem',
-                          lineHeight: 1.65,
-                          color: 'var(--ink-secondary)'
-                        }}
-                      >
-                        <strong>支撑证据：</strong>
-                        {renderHighlightedText(vp.evidence)}
-                      </div>
-                    )}
-                  </div>
-                </React.Fragment>
-              );
-            })}
-          </div>
-
-          {visualsAt('after_perspectives').map((v, i) => (
-            <EditorialVisualBlock key={`ap-${i}`} visual={v} article={article} />
-          ))}
-        </section>
-
-        {/* 第 5 屏：04 核心数据 + 与你何干 + 细节照 + 三联横滑画廊 */}
-        <section id="section-impacts" className="zen-chapter">
-          <div className="zen-chapter-head">
-            <h2 className="zen-chapter-title">
-              <span className="zen-chapter-num">04</span>
-              <span>最关键的数据与「与你何干」</span>
-            </h2>
-          </div>
-
-          {/* 最先展示：直接关系到你的高亮行动卡！ */}
-          <div className="impact-you-card" style={{ marginTop: 0, marginBottom: '14px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.9rem', fontWeight: 800, color: 'var(--accent-primary)', marginBottom: '6px' }}>
-              <UserCheck size={16} />
-              对普通人的直接影响
+          {/* 100% 来自本篇真实内容的「核心数字看板」（视觉抓手，绝不跑偏） */}
+          {keyStatCards.length >= 2 && (
+            <div className="article-kpi-grid" aria-label="本篇核心数据一览">
+              {keyStatCards.map((item, idx) => (
+                <div key={idx} className="article-kpi-card">
+                  <div className="article-kpi-val">{item.stat}</div>
+                  <div className="article-kpi-label">{item.label}</div>
+                </div>
+              ))}
             </div>
-            <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600, lineHeight: 1.72, color: 'var(--ink-primary)' }}>
-              {renderHighlightedText(sec.impacts.individuals)}
-            </p>
+          )}
+
+          {/* 完整核心事实清单（之前漏掉的最关键部分，现在一目了然！） */}
+          <div className="facts-story-box">
+            <div className="sub-section-label">核心事实要点</div>
+            <ol className="facts-clean-list">
+              {sec.whatHappened.keyFacts.map((fact, idx) => (
+                <li key={idx}>
+                  <span className="facts-clean-idx">{idx + 1}</span>
+                  <span>{renderHighlightedText(fact)}</span>
+                </li>
+              ))}
+            </ol>
           </div>
 
-          {/* 醒目大号数字对比图 */}
+          {/* 醒目数字对比柱状图（若文章自带图表数据） */}
           {sec.deepHighlights.chart && (
             <div className="article-chart-box">
               <div className="kicker">核心数据直观对比</div>
@@ -901,89 +801,221 @@ export const ArticlePage: React.FC = () => {
             </div>
           )}
 
-          {/* 关键反直觉细节（极简标题先行，细节可展开） */}
-          <div className="facts-card-grid">
-            {sec.deepHighlights.items.map((item, idx) => {
-              const key = `hl-${idx}`;
-              const short = extractFirstSentence(item.detail, 54);
-              const open = isExpanded(key);
-              return (
-                <div key={idx} className="fact-numbered-card">
-                  <span className="fact-big-num">0{idx + 1}</span>
-                  <div>
-                    <h4 style={{ margin: '0 0 4px', fontSize: '0.98rem', fontWeight: 800, lineHeight: 1.38 }}>
-                      {item.title}
-                    </h4>
-                    <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.62, color: 'var(--ink-secondary)' }}>
-                      {renderHighlightedText(open ? item.detail : short.head)}
-                    </p>
-                    {short.hasMore && viewMode !== 'deep' && (
-                      <button
-                        type="button"
-                        className="btn btn-ghost btn-sm"
-                        style={{ paddingLeft: 0, marginTop: '2px', fontSize: '0.78rem', color: 'var(--accent-primary)' }}
-                        onClick={() => toggleBlock(key)}
-                      >
-                        {open ? '收起' : '展开详情 ›'}
-                      </button>
-                    )}
+          {/* 把「最容易忽略的细节」紧跟在事实之后，不再扔到文章后半段打乱顺序！ */}
+          {sec.deepHighlights.items.length > 0 && (
+            <div style={{ marginTop: '16px' }}>
+              <div className="sub-section-label">最值得留意的几个细节</div>
+              <div className="facts-card-grid">
+                {sec.deepHighlights.items.map((item, idx) => (
+                  <div key={idx} className="fact-numbered-card">
+                    <span className="fact-big-num">0{idx + 1}</span>
+                    <div>
+                      <h4 style={{ margin: '0 0 3px', fontSize: '0.96rem', fontWeight: 800, lineHeight: 1.38 }}>
+                        {item.title}
+                      </h4>
+                      <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.62, color: 'var(--ink-secondary)' }}>
+                        {renderHighlightedText(item.detail)}
+                      </p>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {visualsAt('after_highlights').map((v, i) => (
-            <EditorialVisualBlock key={`ah-${i}`} visual={v} article={article} />
-          ))}
-
-          {/* 行业与社会宏观影响默认折叠，保持重点聚焦 */}
-          {!isExpanded('macro-impacts') ? (
-            <button type="button" className="detail-toggle-btn" onClick={() => toggleBlock('macro-impacts')}>
-              <span>展开「对行业与社会的影响」完整分析</span>
-              <ChevronDown size={16} />
-            </button>
-          ) : (
-            <div className="impacts-grid-stack" style={{ marginTop: '10px' }}>
-              <div className="impact-pane">
-                <h4>
-                  <Building2 size={15} />
-                  对行业的影响
-                </h4>
-                <p>{renderHighlightedText(sec.impacts.industry)}</p>
-              </div>
-              <div className="impact-pane">
-                <h4>
-                  <Globe2 size={15} />
-                  对社会的影响
-                </h4>
-                <p>{renderHighlightedText(sec.impacts.society)}</p>
+                ))}
               </div>
             </div>
           )}
 
-          {visualsAt('after_impacts').map((v, i) => (
-            <EditorialVisualBlock key={`ai-${i}`} visual={v} article={article} />
+          {/* 来龙去脉时间线：顺着事实交代它是怎么一步步走到今天的 */}
+          {sec.timeline.length > 0 && (
+            <div style={{ marginTop: '18px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '8px' }}>
+                <div className="sub-section-label" style={{ marginBottom: 0 }}>
+                  事件时间线（怎么演变到今天）
+                </div>
+                <span className="swipe-hint-pill">左滑看 {sec.timeline.length} 步 →</span>
+              </div>
+              <div className="timeline-swipe-row" role="region" aria-label="关键时间节点">
+                {sec.timeline.map((node, idx) => {
+                  const isTurn = node.significance === 'turning_point';
+                  return (
+                    <div key={idx} className={`timeline-swipe-card ${isTurn ? 'is-turning' : ''}`}>
+                      <div className="timeline-year-badge">
+                        <span>{node.date}</span>
+                        {node.significance && (
+                          <span className={`bucket-badge ${isTurn ? 'core' : ''}`}>
+                            {SIGNIFICANCE_LABELS[node.significance] || node.significance}
+                          </span>
+                        )}
+                      </div>
+                      <h3 className="timeline-card-title">{node.title}</h3>
+                      <p className="timeline-card-desc">{renderHighlightedText(node.description)}</p>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* 仅当文章自带真实配图（或演示样刊专属图）时才展示，真实新闻零假图！ */}
+          {visualsAt('after_facts').map((v, i) => (
+            <EditorialVisualBlock key={`af-${i}`} visual={v} article={article} />
+          ))}
+          {visualsAt('after_timeline').map((v, i) => (
+            <EditorialVisualBlock key={`at-${i}`} visual={v} article={article} />
           ))}
         </section>
 
-        {/* 第 6 屏：05 未来走向 & 核验信源 & 下一篇 */}
-        <section id="section-outlook" className="zen-chapter">
+        {/* ================================================================
+            第 02 幕：为什么会这样？（承接第 01 幕事实，追问深层机制）
+           ================================================================ */}
+        <section id="step-causes" className="zen-chapter">
           <div className="zen-chapter-head">
             <h2 className="zen-chapter-title">
-              <span className="zen-chapter-num">05</span>
-              <span>接下来最可能怎么走？</span>
+              <span className="zen-chapter-num">02</span>
+              <span>为什么会这样？</span>
             </h2>
-            <span className="epistemic-pill prediction">趋势展望</span>
+            <span className="epistemic-pill analysis">因果拆解</span>
           </div>
 
+          <p className="chapter-transition-note">
+            看清事实后，最值得追问的是：背后究竟是什么在推动这件事发生？
+          </p>
+
+          <div className="causes-stack">
+            {sec.deepCauses.map((cause, idx) => (
+              <div key={idx} className="cause-block">
+                <div className="cause-head">
+                  <h4>
+                    <span style={{ color: 'var(--accent-primary)', marginRight: '6px' }}>0{idx + 1}</span>
+                    {cause.factor}
+                  </h4>
+                  {cause.stakeholder && <span className="bucket-badge">{cause.stakeholder}</span>}
+                </div>
+                <p style={{ margin: 0, fontSize: '0.94em', lineHeight: 1.68, color: 'var(--ink-secondary)' }}>
+                  {renderHighlightedText(cause.explanation)}
+                </p>
+              </div>
+            ))}
+          </div>
+
+          {visualsAt('after_causes').map((v, i) => (
+            <EditorialVisualBlock key={`ac-${i}`} visual={v} article={article} />
+          ))}
+        </section>
+
+        {/* ================================================================
+            第 03 幕：争议在哪里？（正反观点正面交锋，去掉重复金句卡片）
+           ================================================================ */}
+        <section id="step-perspectives" className="zen-chapter">
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">03</span>
+              <span>各方在争什么？</span>
+            </h2>
+            <span className="epistemic-pill analysis">正反交锋</span>
+          </div>
+
+          <p className="chapter-transition-note">
+            这件事之所以引发热议，是因为不同立场看到了完全不同的一面：
+          </p>
+
+          <div className="chapter-anchor-statement">
+            {renderHighlightedText(sec.perspectives.controversySummary)}
+          </div>
+
+          <div className="vs-arena-grid">
+            {sec.perspectives.viewpoints.slice(0, 2).map((vp, idx) => (
+              <React.Fragment key={idx}>
+                {idx === 1 && (
+                  <div className="vs-badge-col">
+                    <span className="vs-circle">VS</span>
+                  </div>
+                )}
+                <div className={`arena-side ${idx === 0 ? 'side-a' : 'side-b'}`}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                    <span className="kicker">{vp.stance}</span>
+                    <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>{vp.holder}</span>
+                  </div>
+                  {vp.quote && <blockquote className="editorial-quote">{vp.quote}</blockquote>}
+                  <p style={{ margin: 0, fontSize: '0.94em', lineHeight: 1.66, color: 'var(--ink-primary)' }}>
+                    {renderHighlightedText(vp.argument)}
+                  </p>
+                  {vp.evidence && (
+                    <div
+                      style={{
+                        padding: '9px 11px',
+                        background: 'var(--bg-page)',
+                        borderRadius: 'var(--radius-sm)',
+                        fontSize: '0.82rem',
+                        lineHeight: 1.6,
+                        color: 'var(--ink-secondary)'
+                      }}
+                    >
+                      <strong>依据：</strong>
+                      {renderHighlightedText(vp.evidence)}
+                    </div>
+                  )}
+                </div>
+              </React.Fragment>
+            ))}
+          </div>
+
+          {visualsAt('after_perspectives').map((v, i) => (
+            <EditorialVisualBlock key={`ap-${i}`} visual={v} article={article} />
+          ))}
+        </section>
+
+        {/* ================================================================
+            第 04 幕：对你有什么影响 & 接下来怎么走？（落回自身 + 趋势预测 + 全文收束）
+           ================================================================ */}
+        <section id="step-impacts" className="zen-chapter">
+          <div className="zen-chapter-head">
+            <h2 className="zen-chapter-title">
+              <span className="zen-chapter-num">04</span>
+              <span>与你何干 & 接下来怎么走？</span>
+            </h2>
+            <span className="epistemic-pill prediction">影响与趋势</span>
+          </div>
+
+          <p className="chapter-transition-note">
+            最后落回最现实的两个问题：这件事对我们意味着什么？下一步往哪走？
+          </p>
+
+          {/* 最核心：跟普通人有什么关系 */}
+          <div className="impact-you-card" style={{ marginTop: 0, marginBottom: '12px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '6px', fontSize: '0.9rem', fontWeight: 800, color: 'var(--accent-primary)', marginBottom: '6px' }}>
+              <UserCheck size={16} />
+              对普通人的直接提醒
+            </div>
+            <p style={{ margin: 0, fontSize: '1rem', fontWeight: 600, lineHeight: 1.7, color: 'var(--ink-primary)' }}>
+              {renderHighlightedText(sec.impacts.individuals)}
+            </p>
+          </div>
+
+          {/* 紧接行业与社会影响（不再强行隐藏成按钮，逻辑一气呵成） */}
+          <div className="impacts-grid-stack" style={{ marginBottom: '18px' }}>
+            <div className="impact-pane">
+              <h4>
+                <Building2 size={15} />
+                对行业的影响
+              </h4>
+              <p>{renderHighlightedText(sec.impacts.industry)}</p>
+            </div>
+            <div className="impact-pane">
+              <h4>
+                <Globe2 size={15} />
+                对社会的影响
+              </h4>
+              <p>{renderHighlightedText(sec.impacts.society)}</p>
+            </div>
+          </div>
+
+          {/* 未来情景走势 */}
+          <div className="sub-section-label">接下来最可能出现的走势</div>
           {sec.futureOutlook.scenarios.map((sc, idx) => {
             const pct = LIKELIHOOD_PERCENT[sc.likelihood] ?? 45;
-            const shortDesc = extractFirstSentence(sc.description, 60);
             return (
               <div key={idx} className="scenario-card">
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                  <h4 style={{ margin: 0, fontSize: '1rem', fontWeight: 800 }}>{sc.scenario}</h4>
+                  <h4 style={{ margin: 0, fontSize: '0.98rem', fontWeight: 800 }}>{sc.scenario}</h4>
                   <span className="epistemic-pill prediction">
                     {sc.timeframe} · 可能性{sc.likelihood}
                   </span>
@@ -994,8 +1026,13 @@ export const ArticlePage: React.FC = () => {
                   </div>
                 </div>
                 <p style={{ margin: 0, fontSize: '0.92em', lineHeight: 1.65, color: 'var(--ink-secondary)' }}>
-                  {renderHighlightedText(viewMode === 'deep' ? sc.description : shortDesc.head)}
+                  {renderHighlightedText(sc.description)}
                 </p>
+                {sc.uncertainties && (
+                  <div style={{ marginTop: '6px', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+                    关键变量：{sc.uncertainties}
+                  </div>
+                )}
               </div>
             );
           })}
@@ -1004,16 +1041,16 @@ export const ArticlePage: React.FC = () => {
             <div className="boundary-callout">
               <div style={{ display: 'flex', alignItems: 'center', gap: '5px', fontWeight: 700, marginBottom: '4px', color: 'var(--ink-primary)' }}>
                 <Info size={14} />
-                资料边界客观提示
+                信息边界与核查说明
               </div>
               {sec.evidenceBoundaryNote}
             </div>
           )}
 
-          {/* 可点击一手信源折叠收纳（既保严谨可核查，又不拖长版面） */}
+          {/* 原始可点击信源（收在正文最末，严谨不占地） */}
           <div style={{ marginTop: '14px' }}>
             <button type="button" className="detail-toggle-btn" onClick={() => toggleBlock('sources')}>
-              <span>查看 {article.sources.length} 份可点击原始核验信源</span>
+              <span>查看 {article.sources.length} 份原始核验信源（可点击）</span>
               {isExpanded('sources') ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
             </button>
             {isExpanded('sources') && (
@@ -1037,39 +1074,21 @@ export const ArticlePage: React.FC = () => {
           </div>
         </section>
 
-        {/* 文末「向 Muse 一键追问」：把阅读变成可深挖的私人研究对话 */}
-        <section className="zen-chapter">
-          <div className="panel-block" style={{ boxShadow: 'var(--card-shadow)' }}>
-            <div className="kicker" style={{ marginBottom: '4px' }}>
-              <MessageSquarePlus size={14} />
-              还想深挖？一键复制问题发给 Muse
-            </div>
-            <p className="panel-desc" style={{ marginBottom: '10px' }}>
-              点任意一条即可自动复制带本篇上下文的追问，直接粘给 WhatsApp 里的 Muse 继续查：
-            </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {museQuestions.map((q, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  className="muse-followup-btn"
-                  onClick={() => void handleCopyMuseQuestion(q, idx)}
-                >
-                  <span>{q.replace(/^Muse，/, '')}</span>
-                  <span className="muse-followup-chip">
-                    {copiedPromptIdx === idx ? '已复制 ✓' : '复制'}
-                  </span>
-                </button>
-              ))}
-            </div>
-          </div>
+        {/* ================================================================
+            清晰正文结束边界线：彻底区隔「正文阅读」与「文末互动工具」
+           ================================================================ */}
+        <div className="article-end-divider" role="separator">
+          <span>全文完</span>
+        </div>
 
-          <div className="panel-block" style={{ marginBottom: 0, boxShadow: 'var(--card-shadow)' }}>
+        {/* 文末精简互动区（点赞 + 下一篇 + 可选折叠的追问与延伸，不再喧宾夺主！） */}
+        <section style={{ paddingBottom: '12px' }}>
+          <div className="panel-block" style={{ marginBottom: '14px', boxShadow: 'var(--card-shadow)' }}>
             <div className="kicker" style={{ marginBottom: '4px' }}>
-              这篇看得过瘾吗？
+              这篇对你有启发吗？
             </div>
             <p className="panel-desc" style={{ marginBottom: '10px' }}>
-              点一下即可训练你的私人推荐算法，明天按你喜欢的方向继续挖好内容。
+              点一下反馈，明天按你的口味继续筛选。
             </p>
             <FeedbackActions
               articleId={article.id}
@@ -1081,12 +1100,36 @@ export const ArticlePage: React.FC = () => {
                 setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...next } } : prev))
               }
             />
-            <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '0.5px solid var(--border-hairline)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+
+            <div style={{ marginTop: '12px', paddingTop: '10px', borderTop: '0.5px solid var(--border-hairline)', display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <button type="button" className="btn btn-subtle btn-sm" onClick={() => setShowMuseFollowUps((v) => !v)}>
+                <MessageSquarePlus size={14} />
+                {showMuseFollowUps ? '收起向 Muse 追问' : '向 Muse 继续追问'}
+              </button>
               <button type="button" className="btn btn-subtle btn-sm" onClick={() => setShowExplore((v) => !v)}>
                 <Compass size={14} />
-                {showExplore ? '收起延伸阅读' : '探索相关跨界专题'}
+                {showExplore ? '收起相关专题' : '看相关专题'}
               </button>
             </div>
+
+            {showMuseFollowUps && (
+              <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
+                {museQuestions.map((q, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    className="muse-followup-btn"
+                    onClick={() => void handleCopyMuseQuestion(q, idx)}
+                  >
+                    <span>{q.replace(/^Muse，/, '')}</span>
+                    <span className="muse-followup-chip">
+                      {copiedPromptIdx === idx ? '已复制 ✓' : '复制'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
             {showExplore && (
               <div style={{ marginTop: '10px', display: 'flex', flexDirection: 'column', gap: '8px' }}>
                 {related.relatedArticles.map((ra) => (
