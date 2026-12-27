@@ -408,6 +408,44 @@ ${rssItemsXml}
     fs.writeFileSync(path.join(articleDir, 'index.html'), artHtml, 'utf-8');
   }
 
+  // 4.5 为今日 01–05 篇自动生成极短直达跳转入口页（/1、/2、/3、/4、/5）
+  // 聊天里只需附带极短的 /1 ~ /5 链接，点击后 0 秒直接跳进当天对应的完整专题页，彻底告别占三行的超长网址！
+  for (let i = 0; i < latestRec.dailyItems.length; i += 1) {
+    const art = latestRec.dailyItems[i].article;
+    const slotNum = String(i + 1);
+    const shortDir = path.join(distDir, slotNum);
+    fs.mkdirSync(shortDir, { recursive: true });
+    const targetUrl = `${publicSiteUrl}/article/${art.id}`;
+    const hasThumb = fs.existsSync(path.join(distDir, 'images', 'og', `${art.id}.jpg`));
+    const artOgImage = hasThumb
+      ? `${publicSiteUrl}/images/og/${art.id}.jpg`
+      : toAbsoluteAssetUrl(publicSiteUrl, art.coverImage);
+    const redirectHtml = `<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta http-equiv="refresh" content="0;url=${escapeHtml(targetUrl)}" />
+    <title>0${slotNum}【${escapeHtml(art.topic)}】${escapeHtml(art.title)} — 晨刊</title>
+    <meta name="description" content="${escapeHtml(art.whatsappHook || art.summary)}" />
+    <meta property="og:site_name" content="晨刊 · FOLIO MUSE" />
+    <meta property="og:type" content="article" />
+    <meta property="og:title" content="0${slotNum}【${escapeHtml(art.topic)}】${escapeHtml(art.title)}" />
+    <meta property="og:description" content="${escapeHtml(art.whatsappHook || art.summary)}" />
+    <meta property="og:image" content="${escapeHtml(artOgImage)}" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:url" content="${escapeHtml(targetUrl)}" />
+    <script>window.location.replace(${JSON.stringify(targetUrl)});</script>
+  </head>
+  <body style="font-family:-apple-system,sans-serif;padding:24px;color:#333;background:#f6f2ea;">
+    <p>正在打开第 0${slotNum} 篇专题…… <a href="${escapeHtml(targetUrl)}">立即进入</a></p>
+  </body>
+</html>`;
+    fs.writeFileSync(path.join(shortDir, 'index.html'), redirectHtml, 'utf-8');
+  }
+
   // 5. 为其他主要路由和历史日报生成静态入口页 + 404.html + .nojekyll
   for (const route of ['themes', 'interests', 'archive', 'studio']) {
     const routeDir = path.join(distDir, route);

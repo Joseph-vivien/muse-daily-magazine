@@ -43,6 +43,17 @@ function cleanOneLine(text: string): string {
   return (text || '').replace(/\s+/g, ' ').trim();
 }
 
+function compactIndexLine(hook: string, title: string, maxLen = 28): string {
+  const base = cleanOneLine(hook || title).replace(/[。！？.]+$/, '');
+  if (base.length <= maxLen) return base;
+  // 若有分句标点且前半句够完整（>=12字），直接取前半句更利落
+  const firstClause = base.split(/[，,；;——]/)[0]?.trim() || '';
+  if (firstClause.length >= 12 && firstClause.length <= maxLen) {
+    return firstClause;
+  }
+  return `${base.slice(0, maxLen - 1)}…`;
+}
+
 export function buildWhatsAppDigest(
   rec: RecommendationResponse,
   publicBaseUrl: string,
@@ -52,8 +63,9 @@ export function buildWhatsAppDigest(
   const baseUrl = normalizeBaseUrl(publicBaseUrl);
   const items = rec.dailyItems.map((entry, idx) => {
     const hook = cleanOneLine(entry.article.whatsappHook || entry.article.summary);
-    const shortTitle = cleanOneLine(entry.article.title.split('：')[0] || entry.article.title);
+    const shortTitle = compactIndexLine(hook, entry.article.title, 28);
     const oneLiner = hook.length >= 12 ? hook : `${shortTitle} — ${hook}`;
+    const shortUrl = `${baseUrl}/${idx + 1}`;
     return {
       index: idx + 1,
       topic: entry.article.topic,
@@ -61,8 +73,10 @@ export function buildWhatsAppDigest(
       emoji: TOPIC_EMOJI[entry.article.topic] || '📌',
       numEmoji: NUM_EMOJI[idx] || `${idx + 1}.`,
       title: entry.article.title,
+      shortTitle,
       hook: oneLiner,
       url: `${baseUrl}/article/${entry.article.id}`,
+      shortUrl,
       bucket: entry.bucket,
       bucketLabel: entry.bucketLabel,
       reason: entry.recommendationReason
@@ -74,7 +88,7 @@ export function buildWhatsAppDigest(
   let text = '';
 
   if (style === 'minimal') {
-    // 极简纯数字早报（0 空行堆砌，10 秒扫完）
+    // 极简纯数字早报（0 空行堆砌 + 顶部 1 个总入口）
     const lines = [
       `☀️ *今日早报 · ${dateCn}*${demoTag}`,
       ...items.map((it) => `${it.index}. 【${it.shortTopic}】${it.hook}`),
@@ -82,7 +96,7 @@ export function buildWhatsAppDigest(
     ];
     text = lines.join('\n');
   } else if (style === 'detailed') {
-    // 带逐条独立链接版本（备选）
+    // 完整专题直链版（含每篇永久独立 URL）
     const lines = [
       `☀️ *晨刊每日简报 · ${dateCn}*${demoTag}`,
       '',
@@ -96,12 +110,13 @@ export function buildWhatsAppDigest(
     ];
     text = lines.join('\n');
   } else {
-    // 默认推荐：极致清爽半屏每日简报（0 冗余空行 + 5 句人话要点 + 底部仅 1 个总入口链接，完美搭配每日海报图！）
+    // 定版推荐：搭配「版式01+数字角标海报图」，紧贴每个主题附带 1 条极短 /1–/5 直达短链，点哪个直接跳哪个！
     const lines = [
-      `☀️ *晨刊简报 · ${dateCn}*${demoTag}`,
-      ...items.map((it) => `${it.numEmoji} *【${it.shortTopic}】* ${it.hook}`),
-      `👉 看图解、听语音与完整详情：`,
-      `${baseUrl}`
+      `*晨刊简报 · ${dateCn}*${demoTag}（点编号短链直达该篇）`,
+      ...items.flatMap((it) => [
+        `*0${it.index}【${it.shortTopic}】${it.shortTitle}*`,
+        `${it.shortUrl}`
+      ])
     ];
     text = lines.join('\n');
   }
