@@ -8,6 +8,7 @@
     "dev": "concurrently -n API,WEB -c green,cyan \"tsx watch server/index.ts\" \"vite\"",
     "build": "vite build && tsc -p tsconfig.server.json",
     "build:pages": "vite build && tsx scripts/build-pages.ts",
+    "build:cloudflare": "tsx scripts/build-cloudflare.ts",
     "start": "node dist/server/server/index.js",
     "start:dev": "tsx server/index.ts",
     "test": "tsx --test tests/*.test.ts",

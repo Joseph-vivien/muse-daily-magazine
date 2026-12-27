@@ -74,7 +74,8 @@ function main() {
   const publicSiteUrl = (
     process.env.PUBLIC_SITE_URL ||
     process.env.PUBLIC_BASE_URL ||
-    'https://yourname.github.io/muse-daily-magazine'
+    process.env.CF_PAGES_URL ||
+    'https://joseph-vivien.github.io/muse-daily-magazine'
   ).replace(/\/$/, '');
 
   // 1. 聚合内容：从内置种子起底，再叠加 content/daily/*.json
