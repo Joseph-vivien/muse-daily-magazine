@@ -43,6 +43,11 @@ jobs:
             echo "site_url=https://${OWNER,,}.github.io/${REPO}" >> $GITHUB_OUTPUT
           fi
 
+      - name: Install Pillow & Noto CJK fonts for Daily Briefing Poster
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq python3-pil fonts-noto-cjk
+
       - name: Run recommender & schema tests
         run: npm test
 

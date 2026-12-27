@@ -1,5 +1,7 @@
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { DailyImportPayloadSchema, formatZodErrors } from '../shared/schema.js';
 import { generateDailyRecommendations } from '../shared/recommender.js';
 import { resolveSmartCoverImage } from '../shared/visualEnricher.js';
@@ -36,8 +38,20 @@ function toAbsoluteAssetUrl(publicSiteUrl: string, coverImage: string): string {
 
 function injectOpenGraphTags(
   baseHtml: string,
-  meta: { title: string; description: string; image: string; url: string; type?: string }
+  meta: {
+    title: string;
+    description: string;
+    image: string;
+    url: string;
+    type?: string;
+    imageWidth?: number;
+    imageHeight?: number;
+    imageType?: string;
+  }
 ): string {
+  const imgType = meta.imageType || 'image/jpeg';
+  const imgW = meta.imageWidth || 1200;
+  const imgH = meta.imageHeight || 630;
   const ogBlock = [
     `<title>${escapeHtml(meta.title)}</title>`,
     `<meta name="description" content="${escapeHtml(meta.description)}" />`,
@@ -46,6 +60,10 @@ function injectOpenGraphTags(
     `<meta property="og:title" content="${escapeHtml(meta.title)}" />`,
     `<meta property="og:description" content="${escapeHtml(meta.description)}" />`,
     `<meta property="og:image" content="${escapeHtml(meta.image)}" />`,
+    `<meta property="og:image:secure_url" content="${escapeHtml(meta.image)}" />`,
+    `<meta property="og:image:type" content="${escapeHtml(imgType)}" />`,
+    `<meta property="og:image:width" content="${imgW}" />`,
+    `<meta property="og:image:height" content="${imgH}" />`,
     `<meta property="og:url" content="${escapeHtml(meta.url)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${escapeHtml(meta.title)}" />`,
@@ -74,8 +92,7 @@ function main() {
   const publicSiteUrl = (
     process.env.PUBLIC_SITE_URL ||
     process.env.PUBLIC_BASE_URL ||
-    process.env.CF_PAGES_URL ||
-    'https://joseph-vivien.github.io/muse-daily-magazine'
+    'https://yourname.github.io/muse-daily-magazine'
   ).replace(/\/$/, '');
 
   // 1. 聚合内容：从内置种子起底，再叠加 content/daily/*.json
@@ -176,10 +193,15 @@ function main() {
     }
   }
 
+  const realArticles = articles.filter((a) => !a.isDemo);
+  const recArticles = realArticles.length >= syncConfig.dailyItemCount ? realArticles : articles;
+  const realEditions = editions.filter((e) => !e.isDemo);
+  const recEditions = realArticles.length >= syncConfig.dailyItemCount && realEditions.length > 0 ? realEditions : editions;
+
   const latestRec = generateDailyRecommendations({
-    targetDate: editions[0]?.date || '',
-    articles,
-    editions,
+    targetDate: recEditions[0]?.date || '',
+    articles: recArticles,
+    editions: recEditions,
     feedbacks: syncFeedbacks,
     readings: syncReadings,
     config: syncConfig,
@@ -189,6 +211,84 @@ function main() {
 
   fs.writeFileSync(path.join(distManifestDir, 'latest-whatsapp.txt'), latestDigest.text, 'utf-8');
   fs.writeFileSync(path.join(publicManifestDir, 'latest-whatsapp.txt'), latestDigest.text, 'utf-8');
+
+  // 2.55 自动调用 Python Pillow 生成每日杂志简报高清海报图（daily-briefing-card.jpg）与 WhatsApp 轻量 OG 封面（og-cover.jpg + 每篇 <160KB 缩略图）
+  const latestDate = latestRec.date || editions[0]?.date || '';
+  const dateParts = latestDate.split('-').map(Number);
+  const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+  const shortDateLabel =
+    dateParts.length === 3 && !dateParts.some(Number.isNaN)
+      ? `${dateParts[1]}月${dateParts[2]}日 ${weekdays[new Date(Date.UTC(dateParts[0], dateParts[1] - 1, dateParts[2])).getUTCDay()]}`
+      : latestDate;
+
+  let posterGenerated = false;
+  const renderScriptPath = path.join(rootDir, 'scripts', 'render-briefing-card.py');
+  if (fs.existsSync(renderScriptPath)) {
+    const tmpMetaPath = path.join(os.tmpdir(), `folio-muse-poster-${Date.now()}.json`);
+    const posterPayload = {
+      publicDir: path.join(rootDir, 'public'),
+      distDir,
+      date: latestDate,
+      dateLabel: shortDateLabel,
+      issueNumber: latestRec.editionMeta.issueNumber,
+      isDemo: latestRec.editionMeta.isDemo,
+      items: latestRec.dailyItems.map((entry, idx) => ({
+        index: idx + 1,
+        id: entry.article.id,
+        topic: entry.article.topic,
+        title: entry.article.title,
+        hook: entry.article.whatsappHook || entry.article.summary,
+        coverImage: entry.article.coverImage
+      })),
+      allArticles: articles.map((a) => ({
+        id: a.id,
+        coverImage: a.coverImage
+      }))
+    };
+    fs.writeFileSync(tmpMetaPath, JSON.stringify(posterPayload, null, 2), 'utf-8');
+    const pythonBins = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
+    for (const pyBin of pythonBins) {
+      const res = spawnSync(pyBin, [renderScriptPath, tmpMetaPath], {
+        encoding: 'utf-8',
+        stdio: 'pipe'
+      });
+      if (res.status === 0) {
+        if (res.stdout?.trim()) console.log(`   ${res.stdout.trim()}`);
+        posterGenerated = true;
+        break;
+      }
+      if (res.stderr?.trim()) {
+        console.warn(`⚠️ [${pyBin}] 渲染每日简报海报失败：${res.stderr.trim().slice(0, 240)}`);
+      }
+    }
+    try {
+      fs.unlinkSync(tmpMetaPath);
+    } catch {
+      // 忽略临时文件清理失败
+    }
+  }
+
+  // 同步导出机器可读的每日图文推送包（供 Muse 直接取高清海报 URL + 8 行精简配文）
+  const whatsappBundle = {
+    date: latestDate,
+    issueNumber: latestRec.editionMeta.issueNumber,
+    isDemo: latestRec.editionMeta.isDemo,
+    posterImageUrl: `${publicSiteUrl}/content/daily-briefing-card.jpg`,
+    ogCoverUrl: `${publicSiteUrl}/content/og-cover.jpg`,
+    homeUrl: publicSiteUrl,
+    caption: latestDigest.text,
+    items: latestDigest.items
+  };
+  fs.writeFileSync(
+    path.join(distManifestDir, 'latest-whatsapp.json'),
+    JSON.stringify(whatsappBundle, null, 2),
+    'utf-8'
+  );
+  fs.writeFileSync(
+    path.join(publicManifestDir, 'latest-whatsapp.json'),
+    JSON.stringify(whatsappBundle, null, 2),
+    'utf-8'
+  );
 
   const rssItemsXml = articles
     .slice(0, 20)
@@ -267,29 +367,43 @@ ${rssItemsXml}
     fs.writeFileSync(distManifestPath, JSON.stringify(webManifest, null, 2), 'utf-8');
   }
 
-  // 3. 更新首页 index.html 的 Open Graph 卡片标签（使用最新头版封面）
-  const leadArt = articles[0];
+  // 3. 更新首页 index.html 的 Open Graph 卡片标签（优先指向 <145KB 的 1200x630 横版今日简报封面，确保 WhatsApp 秒抓出图！）
+  const leadArt = latestRec.lead?.article || articles[0];
   if (leadArt) {
+    const hasOgCover = fs.existsSync(path.join(distManifestDir, 'og-cover.jpg'));
+    const homeOgImage = hasOgCover
+      ? `${publicSiteUrl}/content/og-cover.jpg?v=${encodeURIComponent(latestDate)}`
+      : toAbsoluteAssetUrl(publicSiteUrl, leadArt.coverImage);
     const homeHtml = injectOpenGraphTags(baseHtml, {
-      title: '晨刊 · FOLIO MUSE — 私人 AI 每日深度资讯杂志',
-      description: `今日精选：${leadArt.title}｜${leadArt.whatsappHook || leadArt.summary}`,
-      image: toAbsoluteAssetUrl(publicSiteUrl, leadArt.coverImage),
+      title: `晨刊简报 · ${shortDateLabel} — FOLIO MUSE`,
+      description: `今日 5 件要闻：${leadArt.whatsappHook || leadArt.title}｜点开看图解、听语音与深度详情`,
+      image: homeOgImage,
       url: publicSiteUrl,
-      type: 'website'
+      type: 'website',
+      imageWidth: 1200,
+      imageHeight: 630,
+      imageType: 'image/jpeg'
     });
     fs.writeFileSync(indexHtmlPath, homeHtml, 'utf-8');
   }
 
-  // 4. 为每篇文章生成独立静态入口页（WhatsApp 爬虫抓取每篇专属标题 + 导读 + 杂志封面大图！）
+  // 4. 为每篇文章生成独立静态入口页（WhatsApp 爬虫抓取每篇专属标题 + 导读 + <160KB 轻量封面大图！）
   for (const art of articles) {
     const articleDir = path.join(distDir, 'article', art.id);
     fs.mkdirSync(articleDir, { recursive: true });
+    const hasThumb = fs.existsSync(path.join(distDir, 'images', 'og', `${art.id}.jpg`));
+    const artOgImage = hasThumb
+      ? `${publicSiteUrl}/images/og/${art.id}.jpg`
+      : toAbsoluteAssetUrl(publicSiteUrl, art.coverImage);
     const artHtml = injectOpenGraphTags(baseHtml, {
       title: `【${art.topic}】${art.title} — 晨刊 FOLIO MUSE`,
       description: art.whatsappHook || art.summary,
-      image: toAbsoluteAssetUrl(publicSiteUrl, art.coverImage),
+      image: artOgImage,
       url: `${publicSiteUrl}/article/${art.id}`,
-      type: 'article'
+      type: 'article',
+      imageWidth: 1200,
+      imageHeight: 630,
+      imageType: 'image/jpeg'
     });
     fs.writeFileSync(path.join(articleDir, 'index.html'), artHtml, 'utf-8');
   }
@@ -315,6 +429,8 @@ ${rssItemsXml}
   console.log(`   - 合并期号：${editions.length} 期`);
   console.log(`   - 已为全部 ${articles.length} 篇专题生成独立 WhatsApp 封面预览页（Open Graph）`);
   console.log(`   - 已自动导出每日推送纯文本：${publicSiteUrl}/content/latest-whatsapp.txt`);
+  console.log(`   - 已自动导出每日简报高清海报：${publicSiteUrl}/content/daily-briefing-card.jpg (${posterGenerated ? '已生成' : '未生成'})`);
+  console.log(`   - 已自动导出 WhatsApp 轻量封面：${publicSiteUrl}/content/og-cover.jpg (${posterGenerated ? '已生成' : '未生成'})`);
   console.log(`   - 已自动导出近 14 天防重清单：${publicSiteUrl}/content/recent-topics.json`);
   console.log(`   - 已自动导出 RSS 订阅源：${publicSiteUrl}/content/rss.xml`);
   console.log(`   - 目标公网根路径：${publicSiteUrl}`);

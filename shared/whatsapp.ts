@@ -31,6 +31,18 @@ const TOPIC_EMOJI: Record<string, string> = {
   科学与生态: '🌍'
 };
 
+const NUM_EMOJI = ['1️⃣', '2️⃣', '3️⃣', '4️⃣', '5️⃣', '6️⃣', '7️⃣', '8️⃣'];
+
+function compactTopicLabel(topic: string): string {
+  if (topic === '科学与生态') return '生态';
+  if (topic === '声音与影像') return '影音';
+  return topic;
+}
+
+function cleanOneLine(text: string): string {
+  return (text || '').replace(/\s+/g, ' ').trim();
+}
+
 export function buildWhatsAppDigest(
   rec: RecommendationResponse,
   publicBaseUrl: string,
@@ -39,13 +51,17 @@ export function buildWhatsAppDigest(
 ): WhatsAppDigestResponse {
   const baseUrl = normalizeBaseUrl(publicBaseUrl);
   const items = rec.dailyItems.map((entry, idx) => {
-    const hook = entry.article.whatsappHook || entry.article.summary;
+    const hook = cleanOneLine(entry.article.whatsappHook || entry.article.summary);
+    const shortTitle = cleanOneLine(entry.article.title.split('：')[0] || entry.article.title);
+    const oneLiner = hook.length >= 12 ? hook : `${shortTitle} — ${hook}`;
     return {
       index: idx + 1,
       topic: entry.article.topic,
+      shortTopic: compactTopicLabel(entry.article.topic),
       emoji: TOPIC_EMOJI[entry.article.topic] || '📌',
+      numEmoji: NUM_EMOJI[idx] || `${idx + 1}.`,
       title: entry.article.title,
-      hook,
+      hook: oneLiner,
       url: `${baseUrl}/article/${entry.article.id}`,
       bucket: entry.bucket,
       bucketLabel: entry.bucketLabel,
@@ -58,13 +74,11 @@ export function buildWhatsAppDigest(
   let text = '';
 
   if (style === 'minimal') {
-    // 极简一句话早报（纯文字 15 秒扫完 + 1 个入口）
+    // 极简纯数字早报（0 空行堆砌，10 秒扫完）
     const lines = [
       `☀️ *今日早报 · ${dateCn}*${demoTag}`,
-      '',
-      ...items.map((it) => `${it.index}. *【${it.topic}】* ${it.hook}`),
-      '',
-      `👉 看感兴趣的完整图文：${baseUrl}`
+      ...items.map((it) => `${it.index}. 【${it.shortTopic}】${it.hook}`),
+      `👉 看图解与详情：${baseUrl}`
     ];
     text = lines.join('\n');
   } else if (style === 'detailed') {
@@ -82,17 +96,11 @@ export function buildWhatsAppDigest(
     ];
     text = lines.join('\n');
   } else {
-    // 默认推荐：顶级每日简报风（WhatsApp 里 25 秒直接看完重点，底部仅 1 个清爽链接不刷屏！）
+    // 默认推荐：极致清爽半屏每日简报（0 冗余空行 + 5 句人话要点 + 底部仅 1 个总入口链接，完美搭配每日海报图！）
     const lines = [
-      `☀️ *每日简报 · ${dateCn}*${demoTag}`,
-      `_30 秒看完今日 ${items.length} 件值得知道的事：_`,
-      '',
-      ...items.flatMap((it) => [
-        `${it.emoji} *${it.index}. 【${it.topic}】${it.title.split('：')[0]}*`,
-        `${it.hook}`,
-        ''
-      ]),
-      `👇 对哪条感兴趣？点这里看图解、听语音与详情：`,
+      `☀️ *晨刊简报 · ${dateCn}*${demoTag}`,
+      ...items.map((it) => `${it.numEmoji} *【${it.shortTopic}】* ${it.hook}`),
+      `👉 看图解、听语音与完整详情：`,
       `${baseUrl}`
     ];
     text = lines.join('\n');

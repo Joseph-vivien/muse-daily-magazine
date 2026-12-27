@@ -1,26 +1,34 @@
 ======================================================================
-《晨刊 · FOLIO MUSE》给 Muse 的新版「30 秒每日简报」启动口令（已填好专属网址！）
-核心风格：像 Morning Brew / 少数派早报 / 聪明朋友发微信一样说人话、抓重点、不写学术长论文！
+《晨刊 · FOLIO MUSE》给 Muse 的新版「有图 + 极简 8 行每日简报」指令（已填好专属网址！）
+核心体验：聊天里发 1 张高清每日简报杂志海报图 + 极简 8 行要点 + 1 个清爽总入口链接！
+绝不再发满屏文字墙、绝不再塞 5 条绿色长网址、绝不再加一堆空行！
 ======================================================================
 
-直接复制下方虚线之间的全部内容，发给 WhatsApp 里的 Muse 更新你的每日任务：
+直接复制下方虚线之间的全部内容，发给对话框里的 Muse 更新你的每日任务：
 
 ----------------------------------------------------------------------
-Muse，请帮我更新每天早上 7:30 的每日任务《晨刊 · FOLIO MUSE》——我更喜欢「先看 30 秒清爽每日简报，对哪条感兴趣再点进去看详情」，不要再写干巴巴的学术论文或塞满 5 条长链接了！请严格按下面风格执行：
+Muse，请帮我立刻更新每天早上 7:30 的每日任务《晨刊 · FOLIO MUSE》！以后推送一定要「有精美图片 + 极简清爽」，不要再发大段纯文字和满屏绿色链接了。请严格按下面 3 步执行：
 
-1. 选题与防重（看两份地址，读不到则按默认 5 个领域）：
+1. 选题与防重（每天全新话题，贴近生活有趣味）：
    - 兴趣偏好：https://raw.githubusercontent.com/Joseph-vivien/muse-daily-magazine/main/sync/muse-briefing.json
    - 近 14 天防重清单：https://joseph-vivien.github.io/muse-daily-magazine/content/recent-topics.json
-   - 【重要选题口味】：拒绝枯燥的半导体芯片工艺参数/枯燥学术公关稿！优先挑过去 24—72 小时内**真正有趣、贴近生活、反直觉、有真实讨论度**的 5 件事（科技、设计、生活、旅行、阅读 + 少量好玩的新领域）。
+   - 拒绝枯燥的芯片规格表/学术公关稿！优先挑过去 24—72 小时内真正有趣、贴近生活、反直觉、有真实讨论度的 5 件事（科技、设计、生活、旅行、阅读 + 少量好玩新领域）。
 
-2. 写作要求（说人话、短平快、一眼抓重点！）：
-   - 标题（title）：简短抓人（15—22 字），用大白话一眼点破看点；
-   - 一句话简报（whatsappHook）：严格控制在 25—45 字！像聪明朋友聊天一样一句讲透「到底发生了啥 + 为什么值得知道」；
-   - 每条关键事实（keyFacts）：只写 2—3 条超精炼短句（每条不超过 38 字），绝对不写冗长官话；
-   - 「对普通人的影响」（impacts.individuals）：第一句直接说人话讲清楚「跟我有啥关系 / 怎么用得上」；
-   - 封面图与视频：如果原报道里有高清无防盗链新闻实图 URL 可直接填 coverImage，没有就填 "auto"；若找到真实单条视频直链（X/Twitter、YouTube/Shorts、B站、TikTok、抖音、小红书、MP4 等任意平台，严禁搜索页），放进 videos 数组，没找到就留空！
-   - 必须使用真实核验过的来源 URL（sources），正式研究设 isDemo 为 false。
+2. 写作风格（说人话、短平快）：
+   - 标题（title）：简短抓人（14—22 字），一眼点破看点；
+   - 一句话简报（whatsappHook）：严格控制在 22—40 字！像聪明朋友聊天一样一句讲透核心；
+   - 每条关键事实（keyFacts）：只写 2—3 条短句（每条 ≤ 35 字）；
+   - 「对普通人的影响」（impacts.individuals）：第一句直接说人话讲「跟普通人有啥关系」；
+   - 封面图与视频：原报道有高清无防盗链实图 URL 可直接填 coverImage，没有就填 "auto"；有真实单条视频直链（X/Twitter、YouTube/Shorts、B站、TikTok、抖音、小红书、MP4 等，严禁搜索页）放进 videos，没有就留空；所有 sources 必须是核验过的真实链接，正式研究设 isDemo 为 false。
 
-3. 发布与 WhatsApp 推送（清爽不刷屏！）：
-   - 将 JSON 提交到仓库 Joseph-vivien/muse-daily-magazine 的 content/daily/今天日期.json，等 1 分钟自动构建上线后，直接读取 https://joseph-vivien.github.io/muse-daily-magazine/content/latest-whatsapp.txt 作为【一条干净的每日简报消息】发到本 WhatsApp 对话框（5 条精短要点 + 最底下仅 1 个总入口链接，不要在每条下面塞一堆长网址！）。
+3. 发布与「图文极简推送」（最关键！）：
+   - 将 JSON 提交到仓库 Joseph-vivien/muse-daily-magazine 的 content/daily/今天日期.json，等约 1.5 分钟 GitHub Actions 自动构建完成（它会自动把今天 5 条内容渲染成高清杂志简报海报图）。
+   - 然后读取这两个自动生成的地址：
+     · 今日高清简报海报图：https://joseph-vivien.github.io/muse-daily-magazine/content/daily-briefing-card.jpg
+     · 今日极简 8 行配文：https://joseph-vivien.github.io/muse-daily-magazine/content/latest-whatsapp.txt
+   - 推送规则（只发 1 条精致消息，严禁拆成 5 条链接、严禁自己加空行！）：
+     · 【优先】直接把上面那张 `daily-briefing-card.jpg` 作为图片发送给我，并用 `latest-whatsapp.txt` 的 8 行精简原文作为图片配文（若不能合并发，就先发这张海报图，再紧跟发 `latest-whatsapp.txt` 原文）；
+     · 【兜底】如果当前渠道确实无法直接发送图片附件，也必须原封不动只发送 `latest-whatsapp.txt` 那 8 行紧凑文字（底部只有 1 个首页总链接，不要改写、不要塞每篇文章的链接、不要加空行！）。
+
+今天你可以现在就直接帮我把今天的 `daily-briefing-card.jpg` 海报图和最新版的 `latest-whatsapp.txt` 试推一次给我看看新效果！
 ----------------------------------------------------------------------
