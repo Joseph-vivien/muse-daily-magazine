@@ -143,8 +143,8 @@ export const ArticlePage: React.FC = () => {
   const [copiedPromptIdx, setCopiedPromptIdx] = useState<number | null>(null);
   const [showExplore, setShowExplore] = useState(false);
 
-  // 三档阅读模式：60 秒横滑图卡 / 默认「重点图文」/ 展开全部原文
-  const [viewMode, setViewMode] = useState<'cards' | 'focus' | 'deep'>('focus');
+  // 三档阅读模式：默认「30秒简报（1屏看完，零压迫感！）」/「60秒图卡」/「完整深度版」
+  const [viewMode, setViewMode] = useState<'brief' | 'cards' | 'deep'>('brief');
   const [fontSize, setFontSize] = useState<'sm' | 'md' | 'lg'>(() => {
     const saved = typeof window !== 'undefined' ? window.localStorage.getItem('folio-muse-font-size') : null;
     return saved === 'sm' || saved === 'lg' ? saved : 'md';
@@ -313,14 +313,6 @@ export const ArticlePage: React.FC = () => {
   const maxChartVal =
     sec.deepHighlights.chart?.data.reduce((m, d) => Math.max(m, Math.abs(d.value)), 0) || 1;
 
-  // 统计本篇高清实景图总数（封面 + 正文全部实景图）
-  const photoCount =
-    1 +
-    resolvedVisuals.reduce((sum, v) => {
-      if (v.kind !== 'photo') return sum;
-      return sum + (v.imageUrl ? 1 : 0) + (v.secondaryImageUrl ? 1 : 0) + (v.tertiaryImageUrl ? 1 : 0);
-    }, 0);
-
   const turningPoint =
     sec.timeline.find((t) => t.significance === 'turning_point') || sec.timeline[sec.timeline.length - 1];
 
@@ -433,19 +425,19 @@ export const ArticlePage: React.FC = () => {
         </div>
       )}
 
-      {/* 第 0 屏：大标题 + 满宽高清封面大片 */}
-      <header className="zen-article-header">
+      {/* 第 0 屏：简洁标题 + 满宽封面 */}
+      <header className="zen-article-header" style={{ paddingBottom: '10px' }}>
         <div className="zen-meta-badges">
           <span className="kicker">{article.topic}</span>
           <span>{formatShortArticleDate(article.date)}</span>
           <span>·</span>
-          <span>{photoCount} 张高清实景 + 视频</span>
+          <span>30 秒简报 / 完整深读</span>
           {article.isDemo && <span className="demo-ribbon">演示</span>}
         </div>
         <h1 className="zen-article-title">{article.title}</h1>
       </header>
 
-      <figure className="zen-cover-figure">
+      <figure className="zen-cover-figure" style={{ marginBottom: '16px' }}>
         <div className="zen-cover-frame">
           <EditorialImage
             src={resolveSmartCoverImage(article)}
@@ -453,33 +445,7 @@ export const ArticlePage: React.FC = () => {
             topic={article.topic}
           />
         </div>
-        {article.coverCaption && (
-          <figcaption className="zen-cover-caption">
-            <span>{article.coverCaption}</span>
-          </figcaption>
-        )}
       </figure>
-
-      {/* 🔥 第一眼强锚点：一句话最大字结论 + 3 个超清晰核心重点（绝不在下面重复！） */}
-      <section className="hero-focus-anchor" aria-label="第一眼看核心重点">
-        <span className="hero-focus-eyebrow">
-          <Sparkles size={13} />
-          先看这 1 句话就够了
-        </span>
-
-        <p className="hero-focus-headline">
-          {renderHighlightedText(article.whatsappHook || article.summary)}
-        </p>
-
-        <div className="focus-key-grid">
-          {sec.whatHappened.keyFacts.map((fact, idx) => (
-            <div key={idx} className="focus-key-item">
-              <span className="focus-key-tag">重点 {idx + 1}</span>
-              <div className="focus-key-text">{renderHighlightedText(fact)}</div>
-            </div>
-          ))}
-        </div>
-      </section>
 
       {/* 断点续读轻提示条（返回半读文章时一键跳回上次位置） */}
       {resumePromptRatio >= 0.16 && (
@@ -498,8 +464,18 @@ export const ArticlePage: React.FC = () => {
         </div>
       )}
 
-      {/* 三档阅读模式切换：60 秒图卡速刷 / 重点图文 / 展开全部原文 */}
+      {/* 三档阅读模式切换：默认 30 秒简报（绝不砸长文字！）/ 60 秒图卡 / 展开深度详情 */}
       <div className="mode-switch-bar mode-switch-three" role="tablist" aria-label="切换阅读详略">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={viewMode === 'brief'}
+          className={`mode-switch-tab ${viewMode === 'brief' ? 'active' : ''}`}
+          onClick={() => setViewMode('brief')}
+        >
+          <Zap size={14} />
+          <span>30秒简报</span>
+        </button>
         <button
           type="button"
           role="tab"
@@ -513,30 +489,111 @@ export const ArticlePage: React.FC = () => {
         <button
           type="button"
           role="tab"
-          aria-selected={viewMode === 'focus'}
-          className={`mode-switch-tab ${viewMode === 'focus' ? 'active' : ''}`}
-          onClick={() => setViewMode('focus')}
-        >
-          <Zap size={14} />
-          <span>重点图文</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
           aria-selected={viewMode === 'deep'}
           className={`mode-switch-tab ${viewMode === 'deep' ? 'active' : ''}`}
           onClick={() => setViewMode('deep')}
         >
           <BookOpen size={14} />
-          <span>全部原文</span>
+          <span>完整详情</span>
         </button>
       </div>
+
+      {/* ⚡ 默认视图：1 屏「30 秒极简简报卡」（只放 3 句大白话 + 一键听语音 + 真实对题视频，绝不糊屏！） */}
+      {viewMode === 'brief' && (
+        <div>
+          <section className="brief-30s-card" aria-label="30秒极简简报">
+            <button
+              type="button"
+              className="brief-audio-cta"
+              onClick={() => setShowAudioPlayer((v) => !v)}
+            >
+              <Headphones size={17} />
+              <span>{showAudioPlayer ? '收起语音播报器' : '懒得看字？点此 30 秒语音讲给你听'}</span>
+            </button>
+
+            <div className="brief-3-rows">
+              <div className="brief-point-row">
+                <span className="brief-point-label">01 发生啥了</span>
+                <p className="brief-point-text">
+                  {renderHighlightedText(article.whatsappHook || extractFirstSentence(article.summary, 64).head)}
+                </p>
+              </div>
+
+              <div className="brief-point-row">
+                <span className="brief-point-label">02 最关键的一点</span>
+                <p className="brief-point-text">
+                  {renderHighlightedText(extractFirstSentence(sec.whatHappened.keyFacts[0] || article.summary, 62).head)}
+                </p>
+              </div>
+
+              <div className="brief-point-row">
+                <span className="brief-point-label">03 跟你有啥关系</span>
+                <p className="brief-point-text">
+                  {renderHighlightedText(extractFirstSentence(sec.impacts.individuals, 68).head)}
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* 仅有真实对题视频时展示，绝不强凑不相关视频 */}
+          <ArticleVideoSection article={article} />
+
+          {/* 按需展开长详情按钮：真感兴趣才点，平时 1 屏看完直接翻下一条！ */}
+          <button
+            type="button"
+            className="expand-deep-cta-card"
+            onClick={() => setViewMode('deep')}
+          >
+            <BookOpen size={17} />
+            <span>对这条很有兴趣 · 展开完整来龙去脉与多方观点 ↓</span>
+          </button>
+
+          {/* 极简点赞反馈 + 下一条简报翻页 */}
+          <div className="panel-block" style={{ boxShadow: 'var(--card-shadow)', padding: '14px' }}>
+            <FeedbackActions
+              articleId={article.id}
+              topic={article.topic}
+              initialState={userState}
+              recommendation={recommendation}
+              compact
+              onStateChange={(next) =>
+                setDetail((prev) => (prev ? { ...prev, userState: { ...prev.userState, ...next } } : prev))
+              }
+            />
+          </div>
+
+          {issueNavigation?.next && (
+            <Link
+              to={`/article/${issueNavigation.next.id}`}
+              className="briefing-row-card"
+              style={{ marginBottom: '20px' }}
+            >
+              <div className="briefing-row-main">
+                <div>
+                  <span className="kicker" style={{ fontSize: '0.74rem' }}>
+                    下一条简报 · {issueNavigation.next.topic} →
+                  </span>
+                  <h4 className="briefing-row-title">{issueNavigation.next.title}</h4>
+                  <p className="briefing-row-hook">{issueNavigation.next.summary}</p>
+                </div>
+                <div className="briefing-row-thumb">
+                  <EditorialImage
+                    src={issueNavigation.next.coverImage}
+                    alt={issueNavigation.next.title}
+                    topic={issueNavigation.next.topic}
+                  />
+                </div>
+              </div>
+            </Link>
+          )}
+        </div>
+      )}
 
       {/* 🃏 60 秒小红书式横滑图卡模式（每张卡 = 1 张高清大图 + 1 句大字重点） */}
       {viewMode === 'cards' && (
         <section style={{ marginBottom: '22px' }} aria-label="60秒横滑图解卡">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '10px' }}>
-            <span className="kicker">左右划 5 张图卡，1 分钟吃透全文</span>
+            <span className="kicker">左右划 5 张图卡，1 分钟看懂</span>
             <span className="swipe-hint-pill">左滑翻卡 →</span>
           </div>
           <div className="story-deck-carousel">
@@ -562,15 +619,15 @@ export const ArticlePage: React.FC = () => {
             type="button"
             className="btn btn-primary"
             style={{ width: '100%', marginTop: '8px' }}
-            onClick={() => setViewMode('focus')}
+            onClick={() => setViewMode('deep')}
           >
-            切回「重点图文」继续往下看
+            展开完整深度详情 ↓
           </button>
         </section>
       )}
 
-      {/* 第 1 屏：立刻呈现「实拍视频卡片」+「双图实景画廊」（绝不让读者先撞纯文字墙！） */}
-      {viewMode !== 'cards' && (
+      {/* 📖 完整深度详情（只有用户主动点开「展开完整详情」才呈现，绝不默认轰炸长文字！） */}
+      {viewMode === 'deep' && (
       <>
       <div id="section-video">
         <ArticleVideoSection article={article} />
@@ -633,7 +690,7 @@ export const ArticlePage: React.FC = () => {
                   {renderHighlightedText(p)}
                 </p>
               ))}
-              {viewMode === 'focus' && (
+              {viewMode !== 'deep' && (
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
@@ -678,7 +735,7 @@ export const ArticlePage: React.FC = () => {
                   <p style={{ margin: 0, fontSize: '0.92em', lineHeight: 1.66, color: 'var(--ink-secondary)' }}>
                     {renderHighlightedText(open ? cause.explanation : short.head)}
                   </p>
-                  {short.hasMore && viewMode === 'focus' && (
+                  {short.hasMore && viewMode !== 'deep' && (
                     <button
                       type="button"
                       className="btn btn-ghost btn-sm"
@@ -860,7 +917,7 @@ export const ArticlePage: React.FC = () => {
                     <p style={{ margin: 0, fontSize: '0.9rem', lineHeight: 1.62, color: 'var(--ink-secondary)' }}>
                       {renderHighlightedText(open ? item.detail : short.head)}
                     </p>
-                    {short.hasMore && viewMode === 'focus' && (
+                    {short.hasMore && viewMode !== 'deep' && (
                       <button
                         type="button"
                         className="btn btn-ghost btn-sm"
@@ -1132,17 +1189,19 @@ export const ArticlePage: React.FC = () => {
       <div className="reader-bottom-bar" role="toolbar" aria-label="单手阅读操作栏">
         <div className="reader-bottom-inner">
           <div className="reader-bar-group">
-            <button type="button" className="reader-bar-btn" onClick={() => setShowTocDrawer(true)}>
-              <List size={15} />
-              <span>目录 {readProgress}%</span>
-            </button>
+            {viewMode === 'deep' && (
+              <button type="button" className="reader-bar-btn" onClick={() => setShowTocDrawer(true)}>
+                <List size={15} />
+                <span>目录 {readProgress}%</span>
+              </button>
+            )}
             <button
               type="button"
               className={`reader-bar-btn ${viewMode === 'deep' ? 'active' : ''}`}
-              onClick={() => setViewMode((m) => (m === 'focus' ? 'deep' : 'focus'))}
+              onClick={() => setViewMode((m) => (m === 'deep' ? 'brief' : 'deep'))}
             >
               <BookOpen size={14} />
-              <span>{viewMode === 'deep' ? '收起细节' : '全展开'}</span>
+              <span>{viewMode === 'deep' ? '回30秒简报' : '展开深度版'}</span>
             </button>
           </div>
 

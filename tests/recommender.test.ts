@@ -282,8 +282,11 @@ test('5. 示例 JSON 交付包通过严格 Schema 校验并可导入发布与生
         bucketHistory: state.bucketHistory
       });
       const digest = buildWhatsAppDigest(rec, 'https://daily.example.com', 'editorial');
-      assert.ok(digest.text.includes('https://daily.example.com/article/'), 'WhatsApp 摘要应包含完整可点击专题链接');
+      assert.ok(digest.text.includes('https://daily.example.com'), 'WhatsApp 极简每日简报应包含清爽总入口链接');
       assert.equal(digest.items.length, 5);
+      assert.ok(digest.items[0].url.includes('https://daily.example.com/article/'), '每条简报条目应具备独立专题链接');
+      const detailedDigest = buildWhatsAppDigest(rec, 'https://daily.example.com', 'detailed');
+      assert.ok(detailedDigest.text.includes('https://daily.example.com/article/'), '完整链接模式应包含逐条可点击专题链接');
     }
   } finally {
     cleanup();

@@ -777,9 +777,9 @@ export function extractEmbedUrl(rawUrl: string): string | undefined {
 }
 
 /**
- * 严格返回「真实可直连播放的视频列表」：
- * 支持 X (Twitter)、YouTube、B站、TikTok、抖音、小红书、Instagram、Vimeo、MP4 直链等任意平台，
- * 但严格过滤搜索结果页，绝不把搜索页伪装成视频链接！
+ * 严格返回「真实可直连且内容对题的视频列表」：
+ * - 优先使用文章自带的真实 article.videos（支持 X/Twitter、YouTube、B站、TikTok、抖音、小红书、MP4 等任意平台）；
+ * - 仅对演示样刊（isDemo === true）使用内置核验原片，绝不给真实每日新刊硬塞不相关的旧视频（如给论文/芯片文塞书店或 Figma 视频）！
  */
 export function resolveArticleVideos(article: Article): ArticleVideo[] {
   const fromArticle = (article.videos || [])
@@ -795,6 +795,9 @@ export function resolveArticleVideos(article: Article): ArticleVideo[] {
     });
 
   if (fromArticle.length > 0) return fromArticle;
+
+  // 真实每日新刊若未附带真实视频，则宁缺毋滥直接不显示视频区，绝不乱配不相关的旧视频！
+  if (article.isDemo === false) return [];
 
   const pack = matchVisualPack(article);
   return CURATED_DIRECT_VIDEOS[pack.key] || [];

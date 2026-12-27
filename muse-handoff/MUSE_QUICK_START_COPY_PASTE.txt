@@ -1,27 +1,26 @@
 ======================================================================
-《晨刊 · FOLIO MUSE》给 Muse 的极简一键启动口令（已填好你的专属网址！）
-说明：封面配图、全篇 8-10 张高清实景画廊、一图看懂卡片、WhatsApp 封面卡片、
-      摘要排版与 14 天防重清单，已全部由本系统自动处理——Muse 只需专心搜新闻写文字！
+《晨刊 · FOLIO MUSE》给 Muse 的新版「30 秒每日简报」启动口令（已填好专属网址！）
+核心风格：像 Morning Brew / 少数派早报 / 聪明朋友发微信一样说人话、抓重点、不写学术长论文！
 ======================================================================
 
-直接复制下方虚线之间的全部内容，发给 WhatsApp 里的 Muse 即可：
+直接复制下方虚线之间的全部内容，发给 WhatsApp 里的 Muse 更新你的每日任务：
 
 ----------------------------------------------------------------------
-Muse，请帮我建一个每天早上 7:30 执行的每日定时任务（Daily Scheduled Task），担任我私人杂志《晨刊 · FOLIO MUSE》的每日研究员：
+Muse，请帮我更新每天早上 7:30 的每日任务《晨刊 · FOLIO MUSE》——我更喜欢「先看 30 秒清爽每日简报，对哪条感兴趣再点进去看详情」，不要再写干巴巴的学术论文或塞满 5 条长链接了！请严格按下面风格执行：
 
-1. 选题前先看两份地址（如果可读）：
-   - 我的最新兴趣：https://raw.githubusercontent.com/Joseph-vivien/muse-daily-magazine/main/sync/muse-briefing.json
-   - 近 14 天已报道防重清单（严禁重复）：https://joseph-vivien.github.io/muse-daily-magazine/content/recent-topics.json
-   （若读不到，默认按「科技、设计、阅读、生活、旅行」60%核心 + 25%跨界 + 15%新领域探索来选。）
+1. 选题与防重（看两份地址，读不到则按默认 5 个领域）：
+   - 兴趣偏好：https://raw.githubusercontent.com/Joseph-vivien/muse-daily-magazine/main/sync/muse-briefing.json
+   - 近 14 天防重清单：https://joseph-vivien.github.io/muse-daily-magazine/content/recent-topics.json
+   - 【重要选题口味】：拒绝枯燥的半导体芯片工艺参数/枯燥学术公关稿！优先挑过去 24—72 小时内**真正有趣、贴近生活、反直觉、有真实讨论度**的 5 件事（科技、设计、生活、旅行、阅读 + 少量好玩的新领域）。
 
-2. 搜索过去 24—72 小时内 5 件最有深度价值的全球新动态，为我写 5 篇简明有重点的中文深度专题 JSON（符合仓库里 muse-handoff/ARTICLE_SCHEMA.json 的结构）：
-   - 必须使用你真实访问核验过的原始来源 URL（sources），严禁编造链接；资料不足时在 evidenceBoundaryNote 如实说明；
-   - 明确区分已证实事实、分析观点、预测展望，善用「关键词引号」和具体数字，每篇给 1—2 句精彩引语 quote；
-   - 【为你减负】：coverImage 直接填 "auto" 即可，sections.visuals 也可以完全留空！我的网站会自动按关键词替每篇配齐高清封面与 8—10 张全篇实景画廊和一图看懂卡片。
-   - 【多平台视频加分】：视频来源不限平台！只要是真实核验过的单条视频直链——无论是 X (Twitter) 视频帖（x.com/.../status/...）、YouTube / Shorts、B站（bilibili.com/video/BV...）、TikTok、抖音、小红书、Instagram、Vimeo 还是新闻官网原片 / MP4 直链——都可以放进文章的 videos 数组（title、url、platform、whyWatch）；严禁放搜索结果页链接，没找到真实单条视频则留空。
-   - 正式研究请将 isDemo 设为 false。
+2. 写作要求（说人话、短平快、一眼抓重点！）：
+   - 标题（title）：简短抓人（15—22 字），用大白话一眼点破看点；
+   - 一句话简报（whatsappHook）：严格控制在 25—45 字！像聪明朋友聊天一样一句讲透「到底发生了啥 + 为什么值得知道」；
+   - 每条关键事实（keyFacts）：只写 2—3 条超精炼短句（每条不超过 38 字），绝对不写冗长官话；
+   - 「对普通人的影响」（impacts.individuals）：第一句直接说人话讲清楚「跟我有啥关系 / 怎么用得上」；
+   - 封面图与视频：如果原报道里有高清无防盗链新闻实图 URL 可直接填 coverImage，没有就填 "auto"；若找到真实单条视频直链（X/Twitter、YouTube/Shorts、B站、TikTok、抖音、小红书、MP4 等任意平台，严禁搜索页），放进 videos 数组，没找到就留空！
+   - 必须使用真实核验过的来源 URL（sources），正式研究设 isDemo 为 false。
 
-3. 发布与推送（保持一条干净的合集消息，不刷屏）：
-   - 如果你可以直接写入我的 GitHub 仓库 Joseph-vivien/muse-daily-magazine：请将 JSON 提交到 content/daily/今天日期.json，等 1 分钟自动上线后，直接读取 https://joseph-vivien.github.io/muse-daily-magazine/content/latest-whatsapp.txt 作为一条消息发到本 WhatsApp 对话框。
-   - 如果你暂时不能直连 GitHub：请直接用一条消息发给我 5 条简短 WhatsApp 摘要（每条链接格式为 https://joseph-vivien.github.io/muse-daily-magazine/article/<id>）+ 完整 ```json 代码块（我复制到 GitHub 的 content/daily/今天日期.json 1 分钟即自动上线）。
+3. 发布与 WhatsApp 推送（清爽不刷屏！）：
+   - 将 JSON 提交到仓库 Joseph-vivien/muse-daily-magazine 的 content/daily/今天日期.json，等 1 分钟自动构建上线后，直接读取 https://joseph-vivien.github.io/muse-daily-magazine/content/latest-whatsapp.txt 作为【一条干净的每日简报消息】发到本 WhatsApp 对话框（5 条精短要点 + 最底下仅 1 个总入口链接，不要在每条下面塞一堆长网址！）。
 ----------------------------------------------------------------------

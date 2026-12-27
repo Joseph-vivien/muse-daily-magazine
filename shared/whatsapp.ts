@@ -1,21 +1,35 @@
 import type { RecommendationResponse, WhatsAppDigestResponse } from './types.js';
 
 /**
- * WhatsApp 每日摘要排版生成器（前后端同构）
+ * WhatsApp 每日简报生成器（前后端同构）
+ * 默认采用「晨间极简简报风」：
+ * - 5 条精短说人话的要点直接能在 WhatsApp 里 25 秒看完，绝不塞满 5 条又长又丑的网址墙；
+ * - 最底部只留 1 个清爽总入口链接，哪条感兴趣再点进去看图解、视频与完整详情！
  */
 
-function formatChineseDate(dateStr: string): string {
+function formatShortCnDate(dateStr: string): string {
   const parts = dateStr.split('-').map(Number);
   if (parts.length !== 3 || parts.some(Number.isNaN)) return dateStr;
   const d = new Date(Date.UTC(parts[0], parts[1] - 1, parts[2]));
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-  return `${parts[0]}年${parts[1]}月${parts[2]}日 ${weekdays[d.getUTCDay()]}`;
+  return `${parts[1]}月${parts[2]}日 ${weekdays[d.getUTCDay()]}`;
 }
 
 export function normalizeBaseUrl(rawUrl: string): string {
   const trimmed = (rawUrl || 'http://localhost:4321').trim();
   return trimmed.endsWith('/') ? trimmed.slice(0, -1) : trimmed;
 }
+
+const TOPIC_EMOJI: Record<string, string> = {
+  科技: '💻',
+  设计: '🎨',
+  阅读: '📚',
+  生活: '🌿',
+  旅行: '✈️',
+  建筑: '🏛️',
+  声音与影像: '🎧',
+  科学与生态: '🌍'
+};
 
 export function buildWhatsAppDigest(
   rec: RecommendationResponse,
@@ -29,6 +43,7 @@ export function buildWhatsAppDigest(
     return {
       index: idx + 1,
       topic: entry.article.topic,
+      emoji: TOPIC_EMOJI[entry.article.topic] || '📌',
       title: entry.article.title,
       hook,
       url: `${baseUrl}/article/${entry.article.id}`,
@@ -38,51 +53,47 @@ export function buildWhatsAppDigest(
     };
   });
 
-  const dateCn = formatChineseDate(rec.date);
-  const demoTag = rec.editionMeta.isDemo ? '（演示期号）' : '';
+  const dateCn = formatShortCnDate(rec.date);
+  const demoTag = rec.editionMeta.isDemo ? '（演示）' : '';
   let text = '';
 
   if (style === 'minimal') {
+    // 极简一句话早报（纯文字 15 秒扫完 + 1 个入口）
     const lines = [
-      `*晨刊 FOLIO MUSE · ${rec.date}*${demoTag}`,
+      `☀️ *今日早报 · ${dateCn}*${demoTag}`,
       '',
-      ...items.map(
-        (it) => `${it.index}. 【${it.topic}】*${it.title}*\n${it.hook}\n${it.url}`
-      ),
+      ...items.map((it) => `${it.index}. *【${it.topic}】* ${it.hook}`),
       '',
-      `全部专题与兴趣微调：${baseUrl}`
+      `👉 看感兴趣的完整图文：${baseUrl}`
     ];
     text = lines.join('\n');
   } else if (style === 'detailed') {
+    // 带逐条独立链接版本（备选）
     const lines = [
-      `🗞️ *晨刊 · FOLIO MUSE | 第 ${rec.editionMeta.issueNumber} 期*${demoTag}`,
-      `_${dateCn} · 今日为你策展 ${items.length} 篇深度专题_`,
+      `☀️ *晨刊每日简报 · ${dateCn}*${demoTag}`,
       '',
       ...items.flatMap((it) => [
-        `*0${it.index} ｜ ${it.topic} · ${it.bucketLabel}*`,
-        `*${it.title}*`,
-        `导读：${it.hook}`,
-        `推荐理由：_${it.reason}_`,
-        `深度阅读 → ${it.url}`,
+        `${it.emoji} *0${it.index}【${it.topic}】${it.title}*`,
+        `${it.hook}`,
+        `详情：${it.url}`,
         ''
       ]),
-      `──────────`,
-      `完整版与历史日报：${baseUrl}`,
-      `调整明日兴趣权重：${baseUrl}/interests`
+      `全部简报首页：${baseUrl}`
     ];
     text = lines.join('\n');
   } else {
+    // 默认推荐：顶级每日简报风（WhatsApp 里 25 秒直接看完重点，底部仅 1 个清爽链接不刷屏！）
     const lines = [
-      `*晨刊 · FOLIO MUSE*${demoTag}`,
-      `_${dateCn} · NO.${String(rec.editionMeta.issueNumber).padStart(3, '0')}_`,
+      `☀️ *每日简报 · ${dateCn}*${demoTag}`,
+      `_30 秒看完今日 ${items.length} 件值得知道的事：_`,
       '',
       ...items.flatMap((it) => [
-        `*0${it.index} · 【${it.topic}】${it.title}*`,
+        `${it.emoji} *${it.index}. 【${it.topic}】${it.title.split('：')[0]}*`,
         `${it.hook}`,
-        `阅读专题：${it.url}`,
         ''
       ]),
-      `— 今日精选首页：${baseUrl}`
+      `👇 对哪条感兴趣？点这里看图解、听语音与详情：`,
+      `${baseUrl}`
     ];
     text = lines.join('\n');
   }
