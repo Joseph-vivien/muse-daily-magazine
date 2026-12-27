@@ -208,13 +208,16 @@
                   "type": "object",
                   "required": ["placement", "kind", "title", "caption"],
                   "properties": {
-                    "placement": { "type": "string", "enum": ["after_facts", "after_timeline", "after_causes", "after_highlights"] },
+                    "placement": { "type": "string", "enum": ["after_facts", "after_timeline", "after_causes", "after_perspectives", "after_highlights", "after_impacts", "after_outlook"] },
                     "kind": { "type": "string", "enum": ["photo", "diagram"] },
+                    "layout": { "type": "string", "enum": ["wide", "dual", "split", "triptych"] },
                     "title": { "type": "string" },
                     "caption": { "type": "string" },
                     "imageUrl": { "type": "string" },
                     "secondaryImageUrl": { "type": "string" },
                     "secondaryCaption": { "type": "string" },
+                    "tertiaryImageUrl": { "type": "string" },
+                    "tertiaryCaption": { "type": "string" },
                     "diagramKey": { "type": "string", "enum": ["night-train-journey", "ai-workflow-shift", "tactile-interface-layers", "auto-flow"] },
                     "credit": { "type": "string" }
                   }

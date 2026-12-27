@@ -27,7 +27,7 @@
    - 善用「关键词引号」和具体数字/对比（系统会自动为重点词与数字添加杂志级高亮标示）；
    - 每篇至少为多方观点提炼 1—2 句极具传播力的简短引言（`quote`）；
    - 尽量为其中 1—2 篇提供真实定量对比数据放入 `sections.deepHighlights.chart` 渲染信息图；
-   - 鼓励在 `sections.visuals` 数组中为每篇专题补充 1—2 个正文视觉穿插项（可填 `kind: "photo"` 真实场景配图/双图对比，或 `kind: "diagram", diagramKey: "auto-flow"` 一图看懂脉络图解），让读者看图即懂，摆脱纯文字疲劳。
+   - 鼓励在 `sections.visuals` 数组中为每篇深度长文穿插 **3—5 组**正文视觉元素（分散在 `after_facts`、`after_timeline`、`after_causes`、`after_perspectives`、`after_impacts` 等插槽，混合使用 `wide` 通栏大图、`dual` 双图对照、`split` 左图右文、`triptych` 三联画廊，以及 `diagram` 一图看懂脉络图），让读者每隔一屏都有直观画面，不必纯靠文字脑补。
 3. 严守事实核查底线：
    - 明确区分 `fact`（已证实事实）、`analysis`（分析观点）与 `prediction`（预测展望）；
    - `sources` 中的 URL 必须是本次研究真实访问核实的一手来源或权威媒体链接，绝不编造；

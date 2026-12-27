@@ -297,17 +297,83 @@ export const EditorialVisualBlock: React.FC<EditorialVisualBlockProps> = ({ visu
     );
   }
 
-  const isDualGallery = Boolean(visual.imageUrl && visual.secondaryImageUrl);
+  const isTriptych = Boolean(visual.imageUrl && visual.secondaryImageUrl && visual.tertiaryImageUrl);
+  const isDualGallery = !isTriptych && Boolean(visual.imageUrl && visual.secondaryImageUrl);
+  const isSplitLayout = !isTriptych && !isDualGallery && visual.layout === 'split';
 
   return (
     <>
       <figure className="inline-visual-box">
-        <div className="inline-visual-head">
-          <span className="kicker">FIELD PHOTOGRAPH · 场景实景</span>
-          <h4 className="inline-visual-title">{visual.title}</h4>
-        </div>
+        {!isSplitLayout && (
+          <div className="inline-visual-head">
+            <span className="kicker">
+              {isTriptych
+                ? 'PHOTO ESSAY · 三联实景画廊'
+                : isDualGallery
+                  ? 'DUAL PLATE · 双图实景对照'
+                  : 'FIELD PHOTOGRAPH · 场景实景'}
+            </span>
+            <h4 className="inline-visual-title">{visual.title}</h4>
+          </div>
+        )}
 
-        {isDualGallery ? (
+        {isTriptych ? (
+          <div className="inline-triptych-gallery">
+            {[
+              { src: visual.imageUrl!, cap: visual.caption },
+              { src: visual.secondaryImageUrl!, cap: visual.secondaryCaption || visual.caption },
+              { src: visual.tertiaryImageUrl!, cap: visual.tertiaryCaption || visual.caption }
+            ].map((item, idx) => (
+              <div key={idx} className="inline-photo-item">
+                <div
+                  className="editorial-photo-frame inline-photo-clickable"
+                  style={{ aspectRatio: '4/3' }}
+                  onClick={() => setLightboxImg({ src: item.src, caption: item.cap })}
+                  title="点击查看大图"
+                >
+                  <EditorialImage src={item.src} alt={item.cap} topic={article.topic} loading="lazy" />
+                  <span className="photo-zoom-chip">
+                    <Maximize2 size={11} /> 放大
+                  </span>
+                </div>
+                <div className="inline-sub-caption">{item.cap}</div>
+              </div>
+            ))}
+          </div>
+        ) : isSplitLayout && visual.imageUrl ? (
+          <div className="inline-split-feature">
+            <div
+              className="editorial-photo-frame inline-photo-clickable"
+              style={{ aspectRatio: '16/11' }}
+              onClick={() => setLightboxImg({ src: visual.imageUrl!, caption: visual.caption })}
+              title="点击查看大图"
+            >
+              <EditorialImage
+                src={visual.imageUrl}
+                alt={visual.title}
+                topic={article.topic}
+                loading="lazy"
+              />
+              <span className="photo-zoom-chip">
+                <Maximize2 size={11} /> 放大
+              </span>
+            </div>
+            <div className="inline-split-copy">
+              <span className="kicker">VISUAL FOCUS · 图解实景</span>
+              <h4 className="inline-visual-title" style={{ marginTop: '0.35rem' }}>
+                {visual.title}
+              </h4>
+              <p style={{ margin: '0.6rem 0 0', fontFamily: 'var(--font-ui)', fontSize: '0.86rem', lineHeight: 1.72, color: 'var(--ink-secondary)' }}>
+                {visual.caption}
+              </p>
+              {visual.credit && (
+                <div style={{ marginTop: '0.7rem', fontFamily: 'var(--font-mono-base)', fontSize: '0.7rem', color: 'var(--ink-muted)' }}>
+                  {visual.credit}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : isDualGallery ? (
           <div className="inline-dual-gallery">
             <div className="inline-photo-item">
               <div
@@ -381,7 +447,7 @@ export const EditorialVisualBlock: React.FC<EditorialVisualBlockProps> = ({ visu
           )
         )}
 
-        {!isDualGallery && (
+        {!isDualGallery && !isTriptych && !isSplitLayout && (
           <figcaption className="inline-visual-caption">
             <span>{visual.caption}</span>
             {visual.credit && <span>{visual.credit}</span>}
@@ -410,7 +476,12 @@ export const EditorialVisualBlock: React.FC<EditorialVisualBlockProps> = ({ visu
           >
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.6rem' }}>
               <span className="kicker">高清场景大图</span>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setLightboxImg(null)}>
+              <button
+                type="button"
+                className="btn btn-ghost btn-sm"
+                aria-label="关闭大图预览"
+                onClick={() => setLightboxImg(null)}
+              >
                 <X size={16} />
               </button>
             </div>

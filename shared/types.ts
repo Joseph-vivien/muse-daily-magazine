@@ -83,13 +83,23 @@ export interface SourceLink {
 }
 
 export interface ArticleVisual {
-  placement: 'after_facts' | 'after_timeline' | 'after_causes' | 'after_highlights';
+  placement:
+    | 'after_facts'
+    | 'after_timeline'
+    | 'after_causes'
+    | 'after_perspectives'
+    | 'after_highlights'
+    | 'after_impacts'
+    | 'after_outlook';
   kind: 'photo' | 'diagram';
+  layout?: 'wide' | 'dual' | 'split' | 'triptych';
   title: string;
   caption: string;
   imageUrl?: string;
   secondaryImageUrl?: string;
   secondaryCaption?: string;
+  tertiaryImageUrl?: string;
+  tertiaryCaption?: string;
   diagramKey?: 'night-train-journey' | 'ai-workflow-shift' | 'tactile-interface-layers' | 'auto-flow';
   credit?: string;
 }

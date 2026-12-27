@@ -78,13 +78,24 @@ export const SourceLinkSchema = z.object({
 });
 
 export const ArticleVisualSchema = z.object({
-  placement: z.enum(['after_facts', 'after_timeline', 'after_causes', 'after_highlights']),
+  placement: z.enum([
+    'after_facts',
+    'after_timeline',
+    'after_causes',
+    'after_perspectives',
+    'after_highlights',
+    'after_impacts',
+    'after_outlook'
+  ]),
   kind: z.enum(['photo', 'diagram']),
+  layout: z.enum(['wide', 'dual', 'split', 'triptych']).optional(),
   title: z.string().min(2),
   caption: z.string().min(4),
   imageUrl: z.string().optional(),
   secondaryImageUrl: z.string().optional(),
   secondaryCaption: z.string().optional(),
+  tertiaryImageUrl: z.string().optional(),
+  tertiaryCaption: z.string().optional(),
   diagramKey: z
     .enum(['night-train-journey', 'ai-workflow-shift', 'tactile-interface-layers', 'auto-flow'])
     .optional(),

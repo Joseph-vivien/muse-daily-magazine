@@ -1706,6 +1706,24 @@ a:hover .editorial-photo {
   gap: 1rem;
 }
 
+.inline-triptych-gallery {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.85rem;
+}
+
+.inline-split-feature {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.92fr);
+  gap: 1.35rem;
+  align-items: center;
+}
+
+.inline-split-copy {
+  display: flex;
+  flex-direction: column;
+}
+
 .inline-photo-item {
   display: flex;
   flex-direction: column;
@@ -1754,7 +1772,9 @@ a:hover .editorial-photo {
 }
 
 @media (max-width: 720px) {
-  .inline-dual-gallery {
+  .inline-dual-gallery,
+  .inline-triptych-gallery,
+  .inline-split-feature {
     grid-template-columns: 1fr;
   }
 

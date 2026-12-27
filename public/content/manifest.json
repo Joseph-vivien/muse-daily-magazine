@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-27T14:48:05.035Z",
+  "generatedAt": "2026-12-27T14:58:46.622Z",
   "publicSiteUrl": "https://demo.github.io/muse-daily-magazine",
   "articles": [
     {
@@ -189,6 +189,7 @@
           {
             "placement": "after_facts",
             "kind": "photo",
+            "layout": "wide",
             "imageUrl": "/images/inline-ai-grid-workspace.jpg",
             "title": "直观场景：当 AI 融入网格与设计系统工作台",
             "caption": "新一代设计工具把模型能力直接嵌入版面网格、字距规则与色板令牌中，设计师依然牢牢掌握每一毫米的视觉定调权。",
@@ -200,6 +201,16 @@
             "diagramKey": "ai-workflow-shift",
             "title": "一图看懂：从「盲盒抽卡」到「结构化协作者」的代际变化",
             "caption": "横向对比 2023 年文本生图抽卡流程与 2026 年设计系统协同范式的本质差异。"
+          },
+          {
+            "placement": "after_perspectives",
+            "kind": "photo",
+            "layout": "dual",
+            "imageUrl": "/images/cover-typography.jpg",
+            "secondaryImageUrl": "/images/cover-design-tactile.jpg",
+            "title": "审美溢价的回归：排印细节与实体质感为何变得更值钱",
+            "caption": "左图：当平滑雷同的生成画面随处可见，有历史脉络的排印呼吸感重新成为稀缺竞争力。",
+            "secondaryCaption": "右图：从软件屏幕到实体工业设计，人类对细微手感与品位的终稿把关仍难以替代。"
           }
         ]
       },
@@ -786,6 +797,7 @@
           {
             "placement": "after_facts",
             "kind": "photo",
+            "layout": "dual",
             "imageUrl": "/images/inline-night-train-cabin.jpg",
             "secondaryImageUrl": "/images/inline-night-train-morning.jpg",
             "title": "实景直击：新一代欧洲单人胶囊卧铺（Mini Cabin）与清晨车窗",
@@ -794,11 +806,50 @@
             "credit": "原创演示实景 · FOLIO MUSE Visual Studio"
           },
           {
+            "placement": "after_timeline",
+            "kind": "photo",
+            "layout": "wide",
+            "imageUrl": "/images/inline-night-train-station.jpg",
+            "title": "市中心直达市中心：告别郊区机场安检的夜晚站台仪式感",
+            "caption": "在维也纳、苏黎世或巴黎的古典中央火车站，吃过晚饭直接步入暖灯映照的午夜蓝色车厢，不必提前两小时去郊区机场排队安检。",
+            "credit": "原创演示实景 · FOLIO MUSE Visual Studio"
+          },
+          {
             "placement": "after_causes",
             "kind": "diagram",
             "diagramKey": "night-train-journey",
             "title": "一图对比：800 公里跨城——坐短途飞机 vs 坐新一代夜车",
             "caption": "把郊区往返机场、提前安检候机与另付一晚市中心酒店都画进账本后，夜车为什么既从容又划算一目了然。"
+          },
+          {
+            "placement": "after_perspectives",
+            "kind": "photo",
+            "layout": "split",
+            "imageUrl": "/images/inline-night-train-dining.jpg",
+            "title": "慢旅行的另一面：从容晚餐与不再被赶场切割的夜晚",
+            "caption": "支持者着迷的正是这种脱离催促的旅途节奏——傍晚在始发城市从容吃过一顿好饭、轻松步入夜车站台，而非在郊区机场吞下匆忙快餐、挤进狭窄经济舱。",
+            "credit": "Editorial Visual Archive"
+          },
+          {
+            "placement": "after_highlights",
+            "kind": "photo",
+            "layout": "split",
+            "imageUrl": "/images/inline-night-train-trackwork.jpg",
+            "title": "现实工程挑战：新世代列车跑在百年跨国轨网上",
+            "caption": "欧洲铁路基础设施历史悠久，绝大多数轨道施工与保养都排在深夜窗口，加上各国信号与电压标准各异，夜车要在浪漫之外赢回商务客，准点率仍是头号硬仗。",
+            "credit": "Editorial Visual Archive"
+          },
+          {
+            "placement": "after_impacts",
+            "kind": "photo",
+            "layout": "triptych",
+            "imageUrl": "/images/cover-night-train.jpg",
+            "secondaryImageUrl": "/images/inline-night-train-cabin.jpg",
+            "tertiaryImageUrl": "/images/inline-night-train-morning.jpg",
+            "title": "三幕速览：一趟理想欧洲夜车的黄昏、静夜与破晓",
+            "caption": "黄昏驶过山谷石桥",
+            "secondaryCaption": "深夜私密胶囊熟睡",
+            "tertiaryCaption": "破晓拉窗迎阿尔卑斯晨雾"
           }
         ]
       },
