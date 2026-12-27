@@ -12,10 +12,33 @@ interface ThemeContextValue {
 
 const STORAGE_KEY = 'folio-muse-active-theme';
 
+// 同步 iPhone Safari 顶部状态栏与底部地址栏主题色，实现真正原生一体化观感
+const THEME_STATUS_BAR_COLORS: Record<ThemeId, { color: string; barStyle: 'default' | 'black-translucent' }> = {
+  'vintage-editorial': { color: '#f7f4ee', barStyle: 'default' },
+  'minimal-editorial': { color: '#f7f7f5', barStyle: 'default' },
+  'dark-gilded': { color: '#0f1014', barStyle: 'black-translucent' },
+  'soft-pastel-paper': { color: '#faf6f0', barStyle: 'default' },
+  'modern-broadsheet': { color: '#f8f7f3', barStyle: 'default' },
+  'travel-journal': { color: '#f3ecda', barStyle: 'default' }
+};
+
 const ThemeContext = createContext<ThemeContextValue | null>(null);
 
 function isValidTheme(val: string | null): val is ThemeId {
   return Boolean(val && val in THEME_MAP);
+}
+
+function syncIosStatusBar(theme: ThemeId) {
+  if (typeof document === 'undefined') return;
+  const meta = THEME_STATUS_BAR_COLORS[theme] || THEME_STATUS_BAR_COLORS['vintage-editorial'];
+  const themeColorEl = document.querySelector('meta[name="theme-color"]');
+  if (themeColorEl) {
+    themeColorEl.setAttribute('content', meta.color);
+  }
+  const appleBarEl = document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]');
+  if (appleBarEl) {
+    appleBarEl.setAttribute('content', meta.barStyle);
+  }
 }
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
@@ -27,10 +50,10 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     window.localStorage.setItem(STORAGE_KEY, theme);
+    syncIosStatusBar(theme);
   }, [theme]);
 
   useEffect(() => {
-    // 启动时从后端配置同步主题（保持多端一致）
     api
       .getConfig()
       .then((cfg) => {
@@ -39,7 +62,7 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         }
       })
       .catch(() => {
-        // 离线或初始化期间使用本地缓存即可
+        // 离线或初始化期间使用本地缓存
       });
   }, []);
 
@@ -47,10 +70,11 @@ export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     setThemeState(next);
     document.documentElement.setAttribute('data-theme', next);
     window.localStorage.setItem(STORAGE_KEY, next);
+    syncIosStatusBar(next);
     try {
       await api.updateConfig({ activeTheme: next });
     } catch {
-      // 忽略网络保存异常，已同步至 localStorage
+      // 忽略网络保存异常
     }
   };
 

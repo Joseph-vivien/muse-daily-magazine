@@ -16,17 +16,17 @@ export const ArchivePage: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ padding: '2rem 0 3.5rem' }}>
+    <div style={{ padding: '14px 0 28px' }}>
       <header className="edition-header-bar" style={{ paddingTop: 0 }}>
         <div className="edition-heading-block">
-          <div className="kicker">BACK ISSUES · 历史日报归档</div>
-          <h2>历期每日精选合集</h2>
+          <div className="kicker">历史日报归档</div>
+          <h2>往期精选合集</h2>
           <p className="edition-editorial-note">
-            每一期精选均按日期永久归档。点击任一期号即可回到当日完整版面，或直达该期封面深度专题。
+            每一期精选均按日期永久保存，点击任意一期即可回到当日完整版面。
           </p>
         </div>
-        <Link to="/studio" className="btn btn-subtle btn-sm">
-          导入新的每日内容
+        <Link to="/studio" className="btn btn-subtle btn-sm" style={{ alignSelf: 'flex-start' }}>
+          导入新期内容
         </Link>
       </header>
 

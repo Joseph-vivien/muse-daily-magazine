@@ -1,438 +1,278 @@
 /* ==========================================================================
-   《晨刊 · FOLIO MUSE》六大高端数字杂志视觉主题系统
-   每套方案拥有独立的色彩体系、字体排印、纸面质感、框线语言与摄影调性
-   严格克制：拒绝廉价渐变、夸张大阴影与千篇一律的厚重卡片
+   《晨刊》iPhone 原生优先 · Apple Books / 简悦风格六大主题色系
+   核心排印：-apple-system (SF Pro) + PingFang SC (苹方)，中英数字原生齐平、3x 视网膜锐利渲染
    ========================================================================== */
 
 :root {
-  --font-serif-cn: 'Noto Serif SC', 'Songti SC', 'STSong', Georgia, serif;
-  --font-sans-cn: 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', -apple-system, sans-serif;
-  --font-mono-base: 'JetBrains Mono', 'Courier Prime', ui-monospace, monospace;
+  --font-sans-cn: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'PingFang SC',
+    'Hiragino Sans GB', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  --font-display-cn: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'PingFang SC',
+    'Hiragino Sans GB', 'HarmonyOS Sans SC', 'Noto Sans CJK SC', 'Microsoft YaHei', sans-serif;
+  --font-mono-code: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  /* 兼容别名：杜绝任何非代码区域退回等宽乱码字体 */
+  --font-mono-base: var(--font-sans-cn);
 
-  /* 公共版式基准 */
-  --max-page-width: 1240px;
-  --max-article-width: 760px;
-  --transition-fast: 180ms cubic-bezier(0.22, 1, 0.36, 1);
-  --transition-med: 320ms cubic-bezier(0.22, 1, 0.36, 1);
+  --max-page-width: 880px;
+  --max-article-width: 660px;
+  --transition-fast: 160ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  --transition-med: 260ms cubic-bezier(0.25, 0.46, 0.45, 0.94);
 
-  /* 默认回退值（01 复古高级杂志） */
-  --bg-page: #f5f0e6;
-  --bg-surface: #fbf8f1;
-  --bg-subtle: #ece4d5;
-  --bg-elevated: #fdfbf7;
-  --bg-accent-soft: rgba(22, 48, 43, 0.08);
-  --bg-paper-pattern: none;
-
-  --ink-primary: #1f1d19;
-  --ink-secondary: #4c463c;
-  --ink-muted: #766d5e;
-  --ink-inverse: #f7f3ea;
-
-  --accent-primary: #16302b;
-  --accent-secondary: #b08448;
-  --accent-danger: #8c3b2b;
-  --accent-positive: #1f5c4a;
-
-  --border-hairline: rgba(176, 132, 72, 0.34);
-  --border-strong: #16302b;
-  --border-rule: rgba(22, 48, 43, 0.22);
-
-  --font-display: 'Cormorant Garamond', var(--font-serif-cn);
-  --font-body: var(--font-serif-cn);
-  --font-ui: 'DM Sans', var(--font-sans-cn);
-  --font-kicker: 'Cormorant Garamond', var(--font-sans-cn);
-
-  --radius-none: 0px;
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-pill: 2px;
-
-  --photo-filter: contrast(1.02) saturate(0.92);
-  --photo-frame-padding: 0px;
-  --photo-frame-bg: transparent;
-  --photo-frame-border: 1px solid var(--border-hairline);
-
-  --masthead-border-top: 3px double var(--accent-secondary);
-  --masthead-border-bottom: 1px solid var(--border-strong);
-  --section-rule: 1px solid var(--border-hairline);
-
-  --tag-fact-bg: rgba(22, 48, 43, 0.1);
-  --tag-fact-ink: #16302b;
-  --tag-analysis-bg: rgba(176, 132, 72, 0.16);
-  --tag-analysis-ink: #7a5624;
-  --tag-prediction-bg: rgba(140, 59, 43, 0.11);
-  --tag-prediction-ink: #7d3223;
-}
-
-/* --------------------------------------------------------------------------
-   01 复古高级杂志 (Heritage Folio)
-   米白纸底、深松墨绿、古铜金细线、精致高对比衬线、古典首字下沉
-   -------------------------------------------------------------------------- */
-[data-theme='vintage-editorial'] {
-  --bg-page: #f5f0e6;
-  --bg-surface: #fbf8f1;
-  --bg-subtle: #ece4d5;
-  --bg-elevated: #fdfbf7;
-  --bg-accent-soft: rgba(22, 48, 43, 0.08);
-  --bg-paper-pattern: radial-gradient(rgba(176, 132, 72, 0.05) 1px, transparent 0);
-
-  --ink-primary: #1e1c18;
-  --ink-secondary: #4a4439;
-  --ink-muted: #766d5f;
-  --ink-inverse: #f7f3ea;
-
-  --accent-primary: #16302b;
-  --accent-secondary: #b08448;
-  --accent-danger: #8c3b2b;
-  --accent-positive: #1d5948;
-
-  --border-hairline: rgba(176, 132, 72, 0.38);
-  --border-strong: #16302b;
-  --border-rule: rgba(22, 48, 43, 0.2);
-
-  --font-display: 'Cormorant Garamond', var(--font-serif-cn);
-  --font-body: var(--font-serif-cn);
-  --font-ui: 'DM Sans', var(--font-sans-cn);
-  --font-kicker: 'Cormorant Garamond', var(--font-serif-cn);
-
-  --radius-sm: 1px;
-  --radius-md: 2px;
-  --radius-pill: 2px;
-
-  --photo-filter: contrast(1.03) saturate(0.9) sepia(0.06);
-  --photo-frame-padding: 6px;
-  --photo-frame-bg: #fbf8f1;
-  --photo-frame-border: 1px solid rgba(176, 132, 72, 0.48);
-
-  --masthead-border-top: 4px double #b08448;
-  --masthead-border-bottom: 1px solid #16302b;
-  --section-rule: 1px solid rgba(176, 132, 72, 0.45);
-}
-
-/* --------------------------------------------------------------------------
-   02 极简编辑风 (Swiss Gallery)
-   纯净黑白灰、充足留白、瑞士精密 1px 网格、现代几何无衬线
-   -------------------------------------------------------------------------- */
-[data-theme='minimal-editorial'] {
-  --bg-page: #ffffff;
+  /* 默认主题：01 复古高级杂志（Apple Books 暖象牙纸面） */
+  --bg-page: #f7f4ee;
   --bg-surface: #ffffff;
-  --bg-subtle: #f4f4f2;
-  --bg-elevated: #fafaf9;
-  --bg-accent-soft: #f0f0ed;
-  --bg-paper-pattern: none;
+  --bg-subtle: #efeae0;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(247, 244, 238, 0.84);
+  --bg-accent-soft: rgba(22, 64, 55, 0.08);
 
-  --ink-primary: #111111;
-  --ink-secondary: #3f3f3c;
-  --ink-muted: #73736f;
+  --ink-primary: #1a1917;
+  --ink-secondary: #524d45;
+  --ink-muted: #857e73;
   --ink-inverse: #ffffff;
 
-  --accent-primary: #111111;
-  --accent-secondary: #52524e;
-  --accent-danger: #a62626;
-  --accent-positive: #1d5c45;
+  --accent-primary: #164037;
+  --accent-secondary: #a87938;
+  --accent-danger: #c03b2b;
+  --accent-positive: #1c6b50;
 
-  --border-hairline: #e4e4e0;
-  --border-strong: #111111;
-  --border-rule: #d4d4cf;
+  --mark-bg: rgba(224, 178, 96, 0.28);
+  --mark-ink: #1a1917;
+  --num-ink: #144036;
+  --key-sentence-bg: rgba(22, 64, 55, 0.045);
 
-  --font-display: 'DM Sans', var(--font-sans-cn);
-  --font-body: 'DM Sans', var(--font-sans-cn);
-  --font-ui: 'DM Sans', var(--font-sans-cn);
-  --font-kicker: 'JetBrains Mono', var(--font-sans-cn);
+  --border-hairline: rgba(26, 25, 23, 0.08);
+  --border-strong: rgba(22, 64, 55, 0.35);
+  --border-rule: rgba(22, 64, 55, 0.14);
+  --card-shadow: 0 2px 16px rgba(26, 25, 23, 0.045), 0 0.5px 1px rgba(26, 25, 23, 0.05);
 
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-pill: 0px;
+  --font-display: var(--font-display-cn);
+  --font-body: var(--font-sans-cn);
+  --font-ui: var(--font-sans-cn);
+  --font-kicker: var(--font-sans-cn);
 
-  --photo-filter: contrast(1.04) saturate(0.86);
-  --photo-frame-padding: 0px;
-  --photo-frame-bg: transparent;
-  --photo-frame-border: 1px solid #e4e4e0;
-
-  --masthead-border-top: 1px solid #111111;
-  --masthead-border-bottom: 1px solid #e4e4e0;
-  --section-rule: 1px solid #e4e4e0;
-
-  --tag-fact-bg: #f1f1ee;
-  --tag-fact-ink: #111111;
-  --tag-analysis-bg: #eaeae6;
-  --tag-analysis-ink: #333330;
-  --tag-prediction-bg: #f6f2f2;
-  --tag-prediction-ink: #6e2828;
-}
-
-/* --------------------------------------------------------------------------
-   03 深色鎏金 (Nocturne Gilded)
-   炭黑底色、丝绒深石墨、香槟金微细线条、电影感暗调影像
-   -------------------------------------------------------------------------- */
-[data-theme='dark-gilded'] {
-  --bg-page: #0e0e11;
-  --bg-surface: #151519;
-  --bg-subtle: #1c1c21;
-  --bg-elevated: #202026;
-  --bg-accent-soft: rgba(212, 175, 106, 0.12);
-  --bg-paper-pattern: none;
-
-  --ink-primary: #ece6da;
-  --ink-secondary: #b9b1a3;
-  --ink-muted: #847d72;
-  --ink-inverse: #0e0e11;
-
-  --accent-primary: #d4af6a;
-  --accent-secondary: #a6864a;
-  --accent-danger: #d46c63;
-  --accent-positive: #6ea88f;
-
-  --border-hairline: rgba(212, 175, 106, 0.22);
-  --border-strong: rgba(212, 175, 106, 0.6);
-  --border-rule: rgba(236, 230, 218, 0.14);
-
-  --font-display: 'Playfair Display', var(--font-serif-cn);
-  --font-body: var(--font-serif-cn);
-  --font-ui: 'DM Sans', var(--font-sans-cn);
-  --font-kicker: 'JetBrains Mono', var(--font-sans-cn);
-
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-pill: 2px;
-
-  --photo-filter: brightness(0.92) contrast(1.08) saturate(0.9);
-  --photo-frame-padding: 0px;
-  --photo-frame-bg: #151519;
-  --photo-frame-border: 1px solid rgba(212, 175, 106, 0.28);
-
-  --masthead-border-top: 1px solid rgba(212, 175, 106, 0.55);
-  --masthead-border-bottom: 1px solid rgba(212, 175, 106, 0.22);
-  --section-rule: 1px solid rgba(212, 175, 106, 0.2);
-
-  --tag-fact-bg: rgba(110, 168, 143, 0.16);
-  --tag-fact-ink: #9bd0b9;
-  --tag-analysis-bg: rgba(212, 175, 106, 0.16);
-  --tag-analysis-ink: #e5c98e;
-  --tag-prediction-bg: rgba(212, 108, 99, 0.16);
-  --tag-prediction-ink: #e89e97;
-}
-
-/* --------------------------------------------------------------------------
-   04 柔和彩纸 (Botanical Paper)
-   奶油美术纸底、浅杏粉与淡薰衣草紫点缀、轻盈舒展的自然诗意
-   -------------------------------------------------------------------------- */
-[data-theme='soft-pastel-paper'] {
-  --bg-page: #fbf7f0;
-  --bg-surface: #fffdf9;
-  --bg-subtle: #f3eae2;
-  --bg-elevated: #f6eff8;
-  --bg-accent-soft: #f2ddd3;
-  --bg-paper-pattern: none;
-
-  --ink-primary: #2f2926;
-  --ink-secondary: #5a504b;
-  --ink-muted: #867a73;
-  --ink-inverse: #fffdf9;
-
-  --accent-primary: #6a557c;
-  --accent-secondary: #c47d67;
-  --accent-danger: #a85049;
-  --accent-positive: #4d7863;
-
-  --border-hairline: rgba(106, 85, 124, 0.18);
-  --border-strong: #6a557c;
-  --border-rule: rgba(196, 125, 103, 0.26);
-
-  --font-display: 'Newsreader', var(--font-serif-cn);
-  --font-body: 'Newsreader', var(--font-serif-cn);
-  --font-ui: 'DM Sans', var(--font-sans-cn);
-  --font-kicker: 'DM Sans', var(--font-sans-cn);
-
-  --radius-sm: 6px;
-  --radius-md: 10px;
+  --radius-sm: 10px;
+  --radius-md: 18px;
   --radius-pill: 999px;
 
-  --photo-filter: brightness(1.02) saturate(0.92);
-  --photo-frame-padding: 0px;
-  --photo-frame-bg: transparent;
-  --photo-frame-border: 1px solid rgba(106, 85, 124, 0.14);
+  --photo-filter: none;
+  --photo-frame-border: 0.5px solid var(--border-hairline);
 
-  --masthead-border-top: 3px solid #f2ddd3;
-  --masthead-border-bottom: 1px solid rgba(106, 85, 124, 0.2);
-  --section-rule: 1px solid rgba(106, 85, 124, 0.16);
-
-  --tag-fact-bg: #e1ece5;
-  --tag-fact-ink: #355e4a;
-  --tag-analysis-bg: #ebe4f4;
-  --tag-analysis-ink: #57426b;
-  --tag-prediction-bg: #f5e1d8;
-  --tag-prediction-ink: #8f4d3a;
+  --tag-fact-bg: rgba(22, 64, 55, 0.09);
+  --tag-fact-ink: #144338;
+  --tag-analysis-bg: rgba(168, 121, 56, 0.13);
+  --tag-analysis-ink: #7d5419;
+  --tag-prediction-bg: rgba(192, 59, 43, 0.1);
+  --tag-prediction-ink: #9c2e22;
 }
 
-/* --------------------------------------------------------------------------
-   05 现代报刊 (Metropolitan Broadsheet)
-   经典黑白报业结构、新闻编辑红克制点缀、权威双线报头与竖栏排版
-   -------------------------------------------------------------------------- */
-[data-theme='modern-broadsheet'] {
-  --bg-page: #faf9f6;
+/* 01 复古高级杂志（暖纸墨绿 · 护眼高级） */
+[data-theme='vintage-editorial'] {
+  --bg-page: #f7f4ee;
   --bg-surface: #ffffff;
-  --bg-subtle: #f1efe9;
+  --bg-subtle: #efeae0;
   --bg-elevated: #ffffff;
-  --bg-accent-soft: rgba(196, 30, 30, 0.07);
-  --bg-paper-pattern: none;
+  --bg-glass: rgba(247, 244, 238, 0.84);
+  --bg-accent-soft: rgba(22, 64, 55, 0.08);
 
-  --ink-primary: #0a0a0a;
-  --ink-secondary: #2e2e2e;
-  --ink-muted: #5e5e5e;
+  --ink-primary: #1a1917;
+  --ink-secondary: #524d45;
+  --ink-muted: #857e73;
   --ink-inverse: #ffffff;
 
-  --accent-primary: #c41e1e;
-  --accent-secondary: #0a0a0a;
-  --accent-danger: #b51919;
-  --accent-positive: #15573e;
+  --accent-primary: #164037;
+  --accent-secondary: #a87938;
+  --accent-danger: #c03b2b;
+  --accent-positive: #1c6b50;
 
-  --border-hairline: #d6d3cb;
-  --border-strong: #0a0a0a;
-  --border-rule: #0a0a0a;
+  --mark-bg: rgba(224, 178, 96, 0.28);
+  --mark-ink: #1a1917;
+  --num-ink: #144036;
+  --key-sentence-bg: rgba(22, 64, 55, 0.045);
 
-  --font-display: 'Playfair Display', var(--font-serif-cn);
-  --font-body: var(--font-serif-cn);
-  --font-ui: 'DM Sans', var(--font-sans-cn);
-  --font-kicker: 'DM Sans', var(--font-sans-cn);
-
-  --radius-sm: 0px;
-  --radius-md: 0px;
-  --radius-pill: 0px;
-
-  --photo-filter: contrast(1.06) saturate(0.88);
-  --photo-frame-padding: 0px;
-  --photo-frame-bg: transparent;
-  --photo-frame-border: 1px solid #0a0a0a;
-
-  --masthead-border-top: 4px solid #0a0a0a;
-  --masthead-border-bottom: 3px double #0a0a0a;
-  --section-rule: 2px solid #0a0a0a;
-
-  --tag-fact-bg: #eef2ef;
-  --tag-fact-ink: #114531;
-  --tag-analysis-bg: #f3f1ec;
-  --tag-analysis-ink: #1a1a1a;
-  --tag-prediction-bg: #faeaea;
-  --tag-prediction-ink: #a81616;
+  --border-hairline: rgba(26, 25, 23, 0.08);
+  --border-strong: rgba(22, 64, 55, 0.35);
+  --card-shadow: 0 2px 16px rgba(26, 25, 23, 0.045), 0 0.5px 1px rgba(26, 25, 23, 0.05);
 }
 
-/* --------------------------------------------------------------------------
-   06 旅行手账 (Field Dispatch)
-   复古手账棉纸质感、胶片白边相框、邮戳靛蓝与火漆砖红、打字机注记
-   -------------------------------------------------------------------------- */
+/* 02 极简编辑风（Apple 原生纯白简悦风） */
+[data-theme='minimal-editorial'] {
+  --bg-page: #f5f5f7;
+  --bg-surface: #ffffff;
+  --bg-subtle: #ebebef;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(245, 245, 247, 0.84);
+  --bg-accent-soft: rgba(0, 0, 0, 0.06);
+
+  --ink-primary: #1d1d1f;
+  --ink-secondary: #48484a;
+  --ink-muted: #86868b;
+  --ink-inverse: #ffffff;
+
+  --accent-primary: #1d1d1f;
+  --accent-secondary: #636366;
+  --accent-danger: #d70015;
+  --accent-positive: #197a4b;
+
+  --mark-bg: rgba(255, 214, 10, 0.34);
+  --mark-ink: #1d1d1f;
+  --num-ink: #1d1d1f;
+  --key-sentence-bg: rgba(0, 0, 0, 0.035);
+
+  --border-hairline: rgba(0, 0, 0, 0.07);
+  --border-strong: rgba(0, 0, 0, 0.28);
+  --card-shadow: 0 2px 14px rgba(0, 0, 0, 0.04), 0 0.5px 1px rgba(0, 0, 0, 0.04);
+
+  --tag-fact-bg: #eaf5ef;
+  --tag-fact-ink: #175c3c;
+  --tag-analysis-bg: #eeeeef;
+  --tag-analysis-ink: #3a3a3c;
+  --tag-prediction-bg: #fdeced;
+  --tag-prediction-ink: #a81523;
+}
+
+/* 03 深色鎏金（iPhone OLED 夜间护眼暗黑模式） */
+[data-theme='dark-gilded'] {
+  --bg-page: #0f1014;
+  --bg-surface: #1a1c22;
+  --bg-subtle: #242730;
+  --bg-elevated: #22252d;
+  --bg-glass: rgba(15, 16, 20, 0.84);
+  --bg-accent-soft: rgba(226, 190, 120, 0.14);
+
+  --ink-primary: #f2efe9;
+  --ink-secondary: #c1bbb0;
+  --ink-muted: #8a857c;
+  --ink-inverse: #0f1014;
+
+  --accent-primary: #e2be78;
+  --accent-secondary: #b99658;
+  --accent-danger: #ff6961;
+  --accent-positive: #6ad19f;
+
+  --mark-bg: rgba(226, 190, 120, 0.24);
+  --mark-ink: #faf7f0;
+  --num-ink: #edd095;
+  --key-sentence-bg: rgba(226, 190, 120, 0.08);
+
+  --border-hairline: rgba(255, 255, 255, 0.09);
+  --border-strong: rgba(226, 190, 120, 0.42);
+  --card-shadow: 0 4px 20px rgba(0, 0, 0, 0.28);
+
+  --photo-filter: brightness(0.94);
+
+  --tag-fact-bg: rgba(106, 209, 159, 0.14);
+  --tag-fact-ink: #97e3be;
+  --tag-analysis-bg: rgba(226, 190, 120, 0.15);
+  --tag-analysis-ink: #edd29b;
+  --tag-prediction-bg: rgba(255, 105, 97, 0.15);
+  --tag-prediction-ink: #ff9d97;
+}
+
+/* 04 柔和彩纸（温柔奶油杏粉） */
+[data-theme='soft-pastel-paper'] {
+  --bg-page: #faf6f1;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f3eae4;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(250, 246, 241, 0.86);
+  --bg-accent-soft: rgba(108, 84, 126, 0.08);
+
+  --ink-primary: #2a2422;
+  --ink-secondary: #5c524d;
+  --ink-muted: #8a7f79;
+  --ink-inverse: #ffffff;
+
+  --accent-primary: #6c547e;
+  --accent-secondary: #c27862;
+  --accent-danger: #c05249;
+  --accent-positive: #437c62;
+
+  --mark-bg: rgba(194, 120, 98, 0.2);
+  --mark-ink: #2a2422;
+  --num-ink: #5a426c;
+  --key-sentence-bg: rgba(108, 84, 126, 0.05);
+
+  --border-hairline: rgba(108, 84, 126, 0.1);
+  --border-strong: rgba(108, 84, 126, 0.36);
+  --card-shadow: 0 3px 18px rgba(108, 84, 126, 0.05);
+
+  --tag-fact-bg: #e5f1ea;
+  --tag-fact-ink: #32634c;
+  --tag-analysis-bg: #efe8f6;
+  --tag-analysis-ink: #57416b;
+  --tag-prediction-bg: #f8e5dd;
+  --tag-prediction-ink: #944a38;
+}
+
+/* 05 现代报刊（黑白极简 + 克制编辑红） */
+[data-theme='modern-broadsheet'] {
+  --bg-page: #f7f6f2;
+  --bg-surface: #ffffff;
+  --bg-subtle: #eeece6;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(247, 246, 242, 0.86);
+  --bg-accent-soft: rgba(201, 32, 32, 0.07);
+
+  --ink-primary: #111111;
+  --ink-secondary: #3f3f3f;
+  --ink-muted: #717171;
+  --ink-inverse: #ffffff;
+
+  --accent-primary: #c92020;
+  --accent-secondary: #1d1d1f;
+  --accent-danger: #c92020;
+  --accent-positive: #176647;
+
+  --mark-bg: rgba(201, 32, 32, 0.11);
+  --mark-ink: #111111;
+  --num-ink: #b01818;
+  --key-sentence-bg: rgba(201, 32, 32, 0.04);
+
+  --border-hairline: rgba(17, 17, 17, 0.09);
+  --border-strong: rgba(17, 17, 17, 0.35);
+  --card-shadow: 0 2px 14px rgba(0, 0, 0, 0.04);
+
+  --tag-fact-bg: #eaf3ee;
+  --tag-fact-ink: #14543b;
+  --tag-analysis-bg: #f1efe9;
+  --tag-analysis-ink: #222222;
+  --tag-prediction-bg: #fcebeb;
+  --tag-prediction-ink: #ab1a1a;
+}
+
+/* 06 旅行手账（温暖棉纸 + 靛蓝） */
 [data-theme='travel-journal'] {
-  --bg-page: #f4ecd8;
-  --bg-surface: #faf4e5;
-  --bg-subtle: #e9dec4;
-  --bg-elevated: #fdf9ef;
-  --bg-accent-soft: rgba(43, 76, 111, 0.1);
-  --bg-paper-pattern:
-    radial-gradient(rgba(58, 45, 36, 0.055) 0.75px, transparent 0),
-    linear-gradient(transparent 31px, rgba(58, 45, 36, 0.045) 32px);
+  --bg-page: #f4eedf;
+  --bg-surface: #fdfaf2;
+  --bg-subtle: #ebe2cc;
+  --bg-elevated: #fffdf7;
+  --bg-glass: rgba(244, 238, 223, 0.86);
+  --bg-accent-soft: rgba(39, 74, 110, 0.09);
 
-  --ink-primary: #33271e;
-  --ink-secondary: #544335;
-  --ink-muted: #7c6957;
-  --ink-inverse: #faf4e5;
+  --ink-primary: #2c231b;
+  --ink-secondary: #57483b;
+  --ink-muted: #847463;
+  --ink-inverse: #fdfaf2;
 
-  --accent-primary: #2b4c6f;
-  --accent-secondary: #a63d2f;
-  --accent-danger: #a63d2f;
-  --accent-positive: #39624c;
+  --accent-primary: #274a6e;
+  --accent-secondary: #ad4534;
+  --accent-danger: #ad4534;
+  --accent-positive: #34664d;
 
-  --border-hairline: rgba(58, 45, 36, 0.22);
-  --border-strong: #3a2d24;
-  --border-rule: rgba(43, 76, 111, 0.3);
+  --mark-bg: rgba(219, 166, 79, 0.28);
+  --mark-ink: #2c231b;
+  --num-ink: #1f4163;
+  --key-sentence-bg: rgba(39, 74, 110, 0.05);
 
-  --font-display: 'Instrument Serif', var(--font-serif-cn);
-  --font-body: var(--font-serif-cn);
-  --font-ui: 'Courier Prime', var(--font-sans-cn);
-  --font-kicker: 'Courier Prime', var(--font-sans-cn);
+  --border-hairline: rgba(44, 35, 27, 0.09);
+  --border-strong: rgba(39, 74, 110, 0.36);
+  --card-shadow: 0 2px 16px rgba(44, 35, 27, 0.055);
+  --photo-filter: sepia(0.04);
 
-  --radius-sm: 2px;
-  --radius-md: 3px;
-  --radius-pill: 2px;
-
-  --photo-filter: sepia(0.14) contrast(0.98) saturate(0.88);
-  --photo-frame-padding: 10px 10px 26px 10px;
-  --photo-frame-bg: #fdfaf2;
-  --photo-frame-border: 1px solid rgba(58, 45, 36, 0.22);
-
-  --masthead-border-top: 2px dashed rgba(58, 45, 36, 0.35);
-  --masthead-border-bottom: 1px solid #3a2d24;
-  --section-rule: 1px dashed rgba(58, 45, 36, 0.32);
-
-  --tag-fact-bg: rgba(57, 98, 76, 0.14);
-  --tag-fact-ink: #2c4e3c;
-  --tag-analysis-bg: rgba(43, 76, 111, 0.12);
-  --tag-analysis-ink: #23405f;
-  --tag-prediction-bg: rgba(166, 61, 47, 0.13);
-  --tag-prediction-ink: #8c3024;
-}
-
-/* 主题专属细微材质与气韵增强（绝不过度堆叠） */
-[data-theme='vintage-editorial'] body {
-  background-image: var(--bg-paper-pattern);
-  background-size: 24px 24px;
-}
-
-[data-theme='travel-journal'] body {
-  background-image: var(--bg-paper-pattern);
-  background-size: 18px 18px, 100% 32px;
-}
-
-[data-theme='travel-journal'] .editorial-photo-frame {
-  box-shadow: 0 2px 10px rgba(58, 45, 36, 0.08);
-  position: relative;
-}
-
-[data-theme='travel-journal'] .editorial-photo-frame::after {
-  content: 'FILM · 35MM ARCHIVE';
-  position: absolute;
-  right: 12px;
-  bottom: 6px;
-  font-family: 'Courier Prime', monospace;
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  color: var(--ink-muted);
-}
-
-[data-theme='vintage-editorial'] .drop-cap::first-letter,
-[data-theme='modern-broadsheet'] .drop-cap::first-letter {
-  float: left;
-  font-family: var(--font-display);
-  font-size: 3.35rem;
-  line-height: 0.88;
-  padding-right: 0.55rem;
-  padding-top: 0.2rem;
-  color: var(--accent-primary);
-  font-weight: 600;
-}
-
-[data-theme='modern-broadsheet'] .masthead-title {
-  letter-spacing: 0.06em;
-  font-weight: 900;
-}
-
-[data-theme='minimal-editorial'] .masthead-title {
-  font-weight: 500;
-  letter-spacing: 0.18em;
-}
-
-[data-theme='soft-pastel-paper'] .lead-story-surface {
-  background: var(--bg-surface);
-  border-radius: var(--radius-md);
-  padding: 2rem;
-  border: 1px solid var(--border-hairline);
-}
-
-[data-theme='dark-gilded'] .masthead-title {
-  color: var(--accent-primary);
-  letter-spacing: 0.1em;
-}
-
-[data-theme='dark-gilded'] .article-body p {
-  font-weight: 300;
-  letter-spacing: 0.02em;
+  --tag-fact-bg: rgba(52, 102, 77, 0.12);
+  --tag-fact-ink: #29523d;
+  --tag-analysis-bg: rgba(39, 74, 110, 0.11);
+  --tag-analysis-ink: #1f4061;
+  --tag-prediction-bg: rgba(173, 69, 52, 0.12);
+  --tag-prediction-ink: #913325;
 }

@@ -98,7 +98,7 @@ export const FeedbackActions: React.FC<FeedbackActionsProps> = ({
             title={state.liked ? '再次点击撤销点赞' : '标记感兴趣'}
           >
             <ThumbsUp size={13} />
-            {state.liked ? '已赞' : '感兴趣'}
+            {compact ? (state.liked ? '已赞' : '赞') : state.liked ? '已赞' : '感兴趣'}
           </button>
 
           <button
@@ -110,7 +110,7 @@ export const FeedbackActions: React.FC<FeedbackActionsProps> = ({
             title={state.disliked ? '再次点击撤销点踩' : '标记不感兴趣（不会永久屏蔽该领域）'}
           >
             <ThumbsDown size={13} />
-            {state.disliked ? '已降权' : '不感兴趣'}
+            {compact ? (state.disliked ? '已降权' : '少看') : state.disliked ? '已降权' : '不感兴趣'}
           </button>
 
           <button
@@ -122,7 +122,7 @@ export const FeedbackActions: React.FC<FeedbackActionsProps> = ({
             title={state.bookmarked ? '取消收藏' : '收藏此深度专题'}
           >
             <Bookmark size={13} fill={state.bookmarked ? 'currentColor' : 'none'} />
-            {state.bookmarked ? '已收藏' : '收藏'}
+            {state.bookmarked ? '已藏' : '收藏'}
           </button>
         </div>
 
@@ -131,10 +131,10 @@ export const FeedbackActions: React.FC<FeedbackActionsProps> = ({
             type="button"
             className="btn btn-ghost btn-sm"
             onClick={() => setShowWhy((v) => !v)}
-            style={{ fontSize: '0.76rem' }}
+            style={{ fontSize: '0.76rem', padding: '5px 8px' }}
           >
-            <HelpCircle size={13} />
-            {showWhy ? '收起推荐解释' : '为什么推荐这篇'}
+            <HelpCircle size={14} />
+            {compact ? (showWhy ? '收起' : '为何推荐') : showWhy ? '收起解释' : '为什么推荐'}
           </button>
         )}
       </div>

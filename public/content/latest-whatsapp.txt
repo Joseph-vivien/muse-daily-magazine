@@ -3,22 +3,22 @@ _2026年12月27日 周日 · NO.127_
 
 *01 · 【科技】当生成式模型退居幕后：新一代 AI 创意工具如何重塑设计师的判断力*
 AI 创意工具正告别「抽卡式生成」，转向可精控网格与组件系统的协作模式——设计师真正被放大的是判断力而非手速。
-阅读专题：https://demo.github.io/muse-daily-magazine/article/2026-12-27-ai-creative-workflow-editorial
+阅读专题：https://joseph-vivien.github.io/muse-daily-magazine/article/2026-12-27-ai-creative-workflow-editorial
 
 *02 · 【旅行】夜色里的轨道复兴：欧洲新一代卧铺列车如何把「睡一觉到另一座城」变成浪漫又现实的选择*
 远离机场排队焦虑：新一代设计感卧铺包厢正重振欧洲夜车，但在票价与跨国轨道调度上仍面临现实考验。
-阅读专题：https://demo.github.io/muse-daily-magazine/article/2026-12-27-europe-night-trains-revival
+阅读专题：https://joseph-vivien.github.io/muse-daily-magazine/article/2026-12-27-europe-night-trains-revival
 
 *03 · 【设计】实体旋钮的回潮：在全触屏时代之后，工业设计为何重新迷恋「盲操手感」*
 全触屏的极简幻觉正在退烧：从安全评测倒逼到精密阻尼回归，工业设计重新把「不用低头也能摸清」当作高级感。
-阅读专题：https://demo.github.io/muse-daily-magazine/article/2026-12-27-tactile-hardware-revival
+阅读专题：https://joseph-vivien.github.io/muse-daily-magazine/article/2026-12-27-tactile-hardware-revival
 
 *04 · 【生活】街角 300 平方米的治愈力：口袋公园如何改写高密度城市的日常步行节律*
 无需远行郊野：散落在写字楼与住宅拐角的小型口袋公园，正用 15 分钟的可达绿意悄然修复城市人的日常心律。
-阅读专题：https://demo.github.io/muse-daily-magazine/article/2026-12-27-pocket-parks-fifteen-minute-rhythm
+阅读专题：https://joseph-vivien.github.io/muse-daily-magazine/article/2026-12-27-pocket-parks-fifteen-minute-rhythm
 
 *05 · 【声音与影像】被忽视的感官设计：建筑师与声学家如何为喧嚣城市「雕琢安静」*
 打开一个新领域：从木质声学挡板到「声景地图」，城市与建筑正开始认真设计我们每天听见的声音环境。
-阅读专题：https://demo.github.io/muse-daily-magazine/article/2026-12-27-urban-soundscape-acoustics
+阅读专题：https://joseph-vivien.github.io/muse-daily-magazine/article/2026-12-27-urban-soundscape-acoustics
 
-— 今日精选首页：https://demo.github.io/muse-daily-magazine
+— 今日精选首页：https://joseph-vivien.github.io/muse-daily-magazine

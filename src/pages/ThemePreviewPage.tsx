@@ -12,17 +12,17 @@ export const ThemePreviewPage: React.FC = () => {
   const { theme, setTheme, themes, currentMeta } = useTheme();
 
   return (
-    <div style={{ padding: '2rem 0 3.5rem' }}>
+    <div style={{ padding: '14px 0 28px' }}>
       <header className="edition-header-bar" style={{ paddingTop: 0 }}>
         <div className="edition-heading-block">
-          <div className="kicker">EDITORIAL DESIGN SYSTEM · 六大视觉方案</div>
-          <h2>选择你的私人杂志气质</h2>
+          <div className="kicker">六大杂志配色</div>
+          <h2>选择最舒服的阅读纸面</h2>
           <p className="edition-editorial-note">
-            六套风格均按高端纸本与数字出版物标准独立定制色彩、字族、框线、纸面纹理与摄影影调，全面适配电脑与手机端阅读。点击任一方案即刻全局生效。
+            专为 iPhone 视网膜屏调校，白天暖纸与夜间深色均可一键切换，点击任意方案即刻全局生效。
           </p>
         </div>
-        <Link to="/" className="btn btn-primary btn-sm">
-          以「{currentMeta.name}」阅读今日精选
+        <Link to="/" className="btn btn-primary btn-sm" style={{ alignSelf: 'flex-start' }}>
+          以「{currentMeta.name}」看今日精选
           <ArrowRight size={14} />
         </Link>
       </header>
@@ -87,18 +87,18 @@ export const ThemePreviewPage: React.FC = () => {
       <section>
         <div className="section-heading-row">
           <div>
-            <div className="kicker">LIVE SPECIMEN · 实时版式样张</div>
+            <div className="kicker">实时版式样张</div>
             <h3>
-              {currentMeta.number} {currentMeta.name} — 跨元素排印与摄影气质预览
+              {currentMeta.number} {currentMeta.name}
             </h3>
           </div>
-          <span style={{ fontFamily: 'var(--font-ui)', fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
-            点击上方任意主题卡片，此处与全站同步切换
+          <span style={{ fontSize: '0.8rem', color: 'var(--ink-muted)' }}>
+            点击上方色卡实时切换
           </span>
         </div>
 
-        <div className="live-preview-stage" style={{ background: 'var(--bg-page)', padding: 'clamp(1.25rem, 3vw, 2.4rem)' }}>
-          <div className="lead-story-grid" style={{ marginBottom: '2rem' }}>
+        <div className="live-preview-stage" style={{ background: 'var(--bg-surface)', padding: '18px', boxShadow: 'var(--card-shadow)' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', marginBottom: '20px' }}>
             <div className="editorial-photo-frame" style={{ aspectRatio: '16/10' }}>
               <EditorialImage
                 src="/images/cover-acoustics.jpg"
@@ -107,18 +107,18 @@ export const ThemePreviewPage: React.FC = () => {
               />
             </div>
 
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem' }}>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>
-                <span className="kicker">SPECIMEN · 专题样张</span>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+              <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap', alignItems: 'center' }}>
+                <span className="kicker">专题样张</span>
                 <span className="epistemic-pill fact">已证实事实</span>
                 <span className="epistemic-pill analysis">分析观点</span>
                 <span className="epistemic-pill prediction">预测展望</span>
               </div>
-              <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: 'clamp(1.5rem, 2.6vw, 2.2rem)', lineHeight: 1.24 }}>
+              <h2 style={{ margin: 0, fontSize: '1.35rem', fontWeight: 800, lineHeight: 1.38 }}>
                 建筑师与声学家如何为喧嚣城市「雕琢安静」
               </h2>
-              <p className="drop-cap" style={{ margin: 0, fontSize: '0.96rem', color: 'var(--ink-secondary)' }}>
-                安静从来不是零分贝的死寂，而是让木材的自然混响、微风与水声柔和地取代低频车流轰鸣。优秀的数字杂志亦然——用克制的留白、恰当的字体比例与诚实的结构，帮你在十分钟内看懂一件复杂的事。
+              <p style={{ margin: 0, fontSize: '0.96rem', lineHeight: 1.82, color: 'var(--ink-secondary)' }}>
+                安静从来不是零分贝的死寂，而是让木材的自然混响、微风与水声柔和地取代低频车流轰鸣。优秀的数字阅读亦然——用克制的留白与<mark className="hl-concept">「清晰的荧光重点」</mark>，帮你在 <span className="hl-number">5 分钟</span> 内看懂一件复杂的事。
               </p>
               <blockquote className="editorial-quote">
                 「我们能闭上眼睛躲避丑陋的招牌，却无法闭上耳朵拒绝刺耳的回声。」
@@ -126,43 +126,14 @@ export const ThemePreviewPage: React.FC = () => {
             </div>
           </div>
 
-          {/* 样张：时间线 + 交互组件示例 */}
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '1.5rem', borderTop: 'var(--section-rule)', paddingTop: '1.5rem' }}>
-            <div>
-              <div className="kicker" style={{ marginBottom: '0.65rem' }}>
-                TIMELINE SPECIMEN · 时间线排印
-              </div>
-              <div className="editorial-timeline" style={{ marginTop: 0 }}>
-                <div className="timeline-node origin">
-                  <span className="timeline-dot" />
-                  <div className="timeline-date">1970s · 起因</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>声景学概念首次提出</div>
-                </div>
-                <div className="timeline-node turning_point">
-                  <span className="timeline-dot" />
-                  <div className="timeline-date">2014 · 关键转折</div>
-                  <div style={{ fontFamily: 'var(--font-display)', fontWeight: 600 }}>ISO 12913 国际感知标准确立</div>
-                </div>
-              </div>
-            </div>
-
-            <div>
-              <div className="kicker" style={{ marginBottom: '0.65rem' }}>
-                INTERACTION · 按钮与标签调性
-              </div>
-              <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', marginBottom: '0.8rem' }}>
-                <span className="bucket-badge core">核心兴趣 60%</span>
-                <span className="bucket-badge adjacent">跨界探索 25%</span>
-                <span className="bucket-badge novel">新域发现 15%</span>
-              </div>
-              <div style={{ display: 'flex', gap: '0.55rem', flexWrap: 'wrap' }}>
-                <Link to="/article/2026-12-27-urban-soundscape-acoustics" className="btn btn-primary btn-sm">
-                  进入完整专题体验此风格
-                </Link>
-                <Link to="/" className="btn btn-subtle btn-sm">
-                  返回首页查看整体版式
-                </Link>
-              </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '14px', borderTop: '0.5px solid var(--border-hairline)', paddingTop: '16px' }}>
+            <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+              <Link to="/article/2026-12-27-urban-soundscape-acoustics" className="btn btn-primary btn-sm">
+                进入专题体验此配色
+              </Link>
+              <Link to="/" className="btn btn-subtle btn-sm">
+                返回今日精选
+              </Link>
             </div>
           </div>
         </div>
